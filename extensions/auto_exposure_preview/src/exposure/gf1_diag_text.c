@@ -12,9 +12,9 @@ static char *hex(char *out,uint32_t v,unsigned digits) {
     }
     return out;
 }
-bool gf1_diag_format(const gf1_probe_snapshot *s,char lines[GF1_DIAG_LINES][GF1_DIAG_COLS+1]){
+bool gf1_diag_format_raw(const gf1_probe_snapshot *s,char lines[GF1_DIAG_LINES][GF1_DIAG_COLS+1]){
     char *p;
-    if(!s || !lines || s->state!=1u || s->app_mode!=1u) return false;
+    if(!s || !lines) return false;
     p=literal(lines[0],"DIAG MODE ");
     p=hex(p,s->shooting_mode,2);p=literal(p," SUB ");
     p=hex(p,s->submode,2);p=literal(p," MOV ");
@@ -46,4 +46,15 @@ bool gf1_diag_format(const gf1_probe_snapshot *s,char lines[GF1_DIAG_LINES][GF1_
     p=literal(p," G ");p=hex(p,s->output_contrast_raw,8);
     p=literal(p," B ");*hex(p,s->output_brightness_raw,8)=0;
     return true;
+}
+
+bool gf1_diag_format(const gf1_probe_snapshot *s,char lines[GF1_DIAG_LINES][GF1_DIAG_COLS+1]){
+    return s && s->state==1u && s->app_mode==1u && gf1_diag_format_raw(s,lines);
+}
+void gf1_diag_status(uint32_t state,uint32_t app,uint32_t raw,
+                     gf1_probe_observation result,char out[GF1_DIAG_COLS+1]){
+    char *p=literal(out,"D61 S ");p=hex(p,state,8);
+    p=literal(p," A ");p=hex(p,app,2);
+    p=literal(p," FB ");p=hex(p,raw,8);
+    *literal(p,result==GF1_PROBE_MATCHING?" MATCH":result==GF1_PROBE_CHANGING?" CHANGING":" READ FAIL")=0;
 }

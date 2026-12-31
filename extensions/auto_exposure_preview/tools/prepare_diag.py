@@ -41,7 +41,7 @@ ANCHORS_V101={
 
 MODULES=("ap_controller.h","gf1_v122_preview_map.h","gf1_preview_probe.h",
          "gf1_preview_probe.c","gf1_diag_text.h","gf1_diag_text.c",
-         "gf1_diag_target.h","gf1_diag_target.c")
+         "gf1_diag_target.h","gf1_diag_target.c","gf1_diag_fb.h")
 def replace_once(s,old,new):
     if s.count(old)!=1: raise ValueError("integration anchor mismatch: "+old[:100])
     return s.replace(old,new,1)
@@ -70,13 +70,15 @@ def prepare(upstream,out,profile="v1.0.0"):
     # with a diagnostic-only build. There is no Flash loader target.
     osd=data["src/hook/osd.c"]
     osd=replace_once(osd,'#include "osd.h"',
-         '#include "osd.h"\n#include "../exposure_diag/gf1_diag_text.h"\n#include "../exposure_diag/gf1_diag_target.h"')
+         '#include "osd.h"\n#include "../exposure_diag/gf1_diag_text.h"\n#include "../exposure_diag/gf1_diag_target.h"\n#include "../exposure_diag/gf1_diag_fb.h"')
+    # Marker in the existing, known-working NO FILM menu title.
+    osd=replace_once(osd, '"STOCK COLOR", CLUT_WHITE', '"D61 DIAG", CLUT_WHITE')
     osd=replace_once(osd,
         "void osd_on_flip(void) {\n    hook_state_t *st = HOOK_STATE;\n    if (!st->hook_open) return;\n    draw_hook_to_fb(0u);\n}",
         (ROOT/"integration/osd_diag.inc").read_text()+"\nvoid osd_on_flip(void) {\n"
         "    hook_state_t *st = HOOK_STATE;\n"
         "    if (st->hook_open) draw_hook_to_fb(0u);\n"
-        "    else ap_diag_draw();\n}")
+        "    ap_diag_draw(st->hook_open);\n}")
     data["src/hook/osd.c"]=osd
     data["Makefile"]=(ROOT/"integration/Makefile.diag").read_text()
     # Flash loader does not initialise NOLOAD BSS; reject any BSS at link time.

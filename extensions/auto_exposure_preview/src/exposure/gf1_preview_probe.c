@@ -74,28 +74,38 @@ static bool equal(const gf1_probe_snapshot *a,const gf1_probe_snapshot *b) {
       a->preview_cmd_active==b->preview_cmd_active;
 }
 
+static void copy_snapshot(gf1_probe_snapshot *out,const gf1_probe_snapshot *b) {
+    /* Avoid libc-style aggregate copies in the freestanding SD payload. */
+    out->state=b->state; out->app_mode=b->app_mode;
+    out->isp_requested=b->isp_requested; out->isp_applied=b->isp_applied;
+    out->isp_pipeline=b->isp_pipeline;
+    out->shooting_mode=b->shooting_mode; out->submode=b->submode;
+    out->movie_flag=b->movie_flag; out->preview_submode=b->preview_submode;
+    out->preview_indicator=b->preview_indicator; out->preview_cmd_active=b->preview_cmd_active;
+    out->preview_flags=b->preview_flags;
+    out->exposure.iso_code=b->exposure.iso_code;
+    out->exposure.shutter_code=b->exposure.shutter_code;
+    out->exposure.aperture_code=b->exposure.aperture_code;
+    out->feedback_valid_raw=b->feedback_valid_raw;
+    out->m_assist_raw=b->m_assist_raw;
+    out->meter_feedback_raw=b->meter_feedback_raw; out->meter_ui_raw=b->meter_ui_raw;
+    out->lcd_brightness_raw=b->lcd_brightness_raw; out->lcd_contrast_raw=b->lcd_contrast_raw;
+    out->output_route_raw=b->output_route_raw;
+    out->output_contrast_raw=b->output_contrast_raw; out->output_brightness_raw=b->output_brightness_raw;
+    for (unsigned i=0;i<GF1_AP_FB_FIELD_COUNT;++i) out->feedback[i]=b->feedback[i];
+}
+gf1_probe_observation gf1_probe_observe(gf1_probe_read read, void *p, gf1_probe_snapshot *out) {
+    gf1_probe_snapshot a,b;
+    if (!read || !out || !read_once(read,p,&a) || !read_once(read,p,&b))
+        return GF1_PROBE_READ_FAILED;
+    copy_snapshot(out,&b);
+    return equal(&a,&b) ? GF1_PROBE_MATCHING : GF1_PROBE_CHANGING;
+}
 bool gf1_probe_capture(gf1_probe_read read, void *p, gf1_probe_snapshot *out) {
     gf1_probe_snapshot a,b;
     if (!read || !out || !read_once(read,p,&a) || !read_once(read,p,&b) || !equal(&a,&b))
         return false;
-    /* Avoid libc-style aggregate copies in the freestanding SD payload. */
-    out->state=b.state; out->app_mode=b.app_mode;
-    out->isp_requested=b.isp_requested; out->isp_applied=b.isp_applied;
-    out->isp_pipeline=b.isp_pipeline;
-    out->shooting_mode=b.shooting_mode; out->submode=b.submode;
-    out->movie_flag=b.movie_flag; out->preview_submode=b.preview_submode;
-    out->preview_indicator=b.preview_indicator; out->preview_cmd_active=b.preview_cmd_active;
-    out->preview_flags=b.preview_flags;
-    out->exposure.iso_code=b.exposure.iso_code;
-    out->exposure.shutter_code=b.exposure.shutter_code;
-    out->exposure.aperture_code=b.exposure.aperture_code;
-    out->feedback_valid_raw=b.feedback_valid_raw;
-    out->m_assist_raw=b.m_assist_raw;
-    out->meter_feedback_raw=b.meter_feedback_raw; out->meter_ui_raw=b.meter_ui_raw;
-    out->lcd_brightness_raw=b.lcd_brightness_raw; out->lcd_contrast_raw=b.lcd_contrast_raw;
-    out->output_route_raw=b.output_route_raw;
-    out->output_contrast_raw=b.output_contrast_raw; out->output_brightness_raw=b.output_brightness_raw;
-    for (unsigned i=0;i<GF1_AP_FB_FIELD_COUNT;++i) out->feedback[i]=b.feedback[i];
+    copy_snapshot(out,&b);
     return true;
 }
 

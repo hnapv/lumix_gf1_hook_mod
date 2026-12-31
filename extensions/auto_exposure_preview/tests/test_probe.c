@@ -99,6 +99,12 @@ int main(void){
     assert(!gf1_probe_capture(read_mem,&m,&s) && s.exposure.iso_code==5);
     assert(!gf1_probe_capture(NULL,&m,&s));
     assert(!gf1_probe_capture(read_mem,&m,NULL));
+    m.count=0;
+    assert(gf1_probe_observe(read_mem,&m,&s)==GF1_PROBE_CHANGING && s.exposure.iso_code==6);
+    m.torn=false;m.count=0;
+    assert(gf1_probe_observe(read_mem,&m,&s)==GF1_PROBE_MATCHING && s.exposure.iso_code==5);
+    m.fail=true;m.count=0;
+    assert(gf1_probe_observe(read_mem,&m,&s)==GF1_PROBE_READ_FAILED && s.exposure.iso_code==5);
     puts("GF1 read-only probe: all host assertions passed");
     return 0;
 }

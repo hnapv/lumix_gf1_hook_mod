@@ -1,4 +1,4 @@
-# dev.6 diagnostic SD runtime (developer-only)
+# dev.6.1 diagnostic SD runtime (developer-only)
 
 This is **not Auto Preview yet**, and no diagnostic binary has been validated
 on a real GF1. It displays raw internal values without writing them or calling
@@ -47,10 +47,10 @@ Backup the original SD files, turn off the camera and use the separate
 diagnostic runtime on a spare SD. Keep `GF1LOOKS.BIN` unchanged. The loader
 expects the file name GF1HOOK.BIN; rename a reviewed diagnostic runtime for
 that card only. Open Film Hook once using long Q.MENU, then close normally.
-The diagnostic panel should appear in recording Live View. In other screens
+Select NO FILM; D61 DIAG should replace STOCK COLOR. The diagnostic panel should appear above the Film Hook menu and in recording Live View. See diagnostic-visibility.md for the visibility fix and status line. In other screens
 the panel should not draw. Stock Preview is still manual.
 
-Record photos/video of the eight lines for P/A/S/M. In M, change each setting
+Record photos/video of the status line and eight data lines for P/A/S/M. In M, change each setting
 individually and note which hexadecimal field changes; do not interpret raw
 values as photographic units. Test stock Preview, DISPLAY and exit separately.
 Record requested and applied ISP mode; there can be asynchronous lag.

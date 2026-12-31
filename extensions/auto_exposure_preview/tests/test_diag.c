@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "gf1_diag_text.h"
 #include "gf1_diag_target.h"
+#include "gf1_diag_fb.h"
 #include "gf1_v122_preview_map.h"
 #include <assert.h>
 #include <string.h>
@@ -33,6 +34,26 @@ int main(void){
     assert(!gf1_diag_allowed_read(GF1_AP_FB_94_ADDR,4));
     assert(!gf1_diag_allowed_read(GF1_AP_FB_94_ADDR+1,2));
     for(unsigned i=0;i<GF1_DIAG_LINES;i++) assert(strlen(lines[i])<=GF1_DIAG_COLS);
+    char status[GF1_DIAG_COLS+1];
+    gf1_diag_status(0x27,1,0x1064d000,GF1_PROBE_CHANGING,status);
+    assert(!strcmp(status,"D61 S 00000027 A 01 FB 1064D000 CHANGING"));
+    gf1_diag_status(1,1,0x106cb900,GF1_PROBE_READ_FAILED,status);
+    assert(!strcmp(status,"D61 S 00000001 A 01 FB 106CB900 READ FAIL"));
+    uint32_t fb=0;
+    assert(gf1_diag_fb_address(0x1064d000,360,360,240,&fb)&&fb==0xb464d000);
+    assert(gf1_diag_fb_address(0x106cb900,384,360,240,&fb)&&fb==0xb46cb900);
+    assert(gf1_diag_fb_address(0x7464d000,360,360,240,&fb)&&fb==0xb464d000);
+    assert(gf1_diag_fb_address(0xb464d000,360,360,240,&fb)&&fb==0xb464d000);
+    assert(!gf1_diag_fb_address(0x1064d001,360,360,240,&fb));
+    assert(!gf1_diag_fb_address(0xbfffffff,360,360,240,&fb));
+    assert(!gf1_diag_fb_address(0xbbfff000,360,360,240,&fb));
+    assert(!gf1_diag_fb_address(0,360,360,240,&fb));
+    assert(!gf1_diag_fb_address(0x1064d000,359,360,240,&fb));
+    assert(!gf1_diag_fb_address(0x1064d000,4097,360,240,&fb));
+    assert(!gf1_diag_fb_address(0x1064d000,360,320,240,&fb));
+    assert(!gf1_diag_fb_address(0x1064d000,360,360,241,&fb));
+    assert(!gf1_diag_fb_address(0x1064d000,360,360,240,NULL));
+    s.state=0x27; assert(!gf1_diag_format(&s,lines)); assert(gf1_diag_format_raw(&s,lines));
     s.state=0x101; assert(!gf1_diag_format(&s,lines));
     s.state=1;s.app_mode=2;assert(!gf1_diag_format(&s,lines));
     assert(gf1_diag_allowed_read(GF1_AP_UI_STATE_ADDR,4));

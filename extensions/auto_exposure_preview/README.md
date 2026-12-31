@@ -1,4 +1,4 @@
-# GF1 Film Hook – Auto Exposure Preview (v1.1.0-dev.6)
+# GF1 Film Hook – Auto Exposure Preview (v1.1.0-dev.6.1)
 **Research preview / source only. This is NOT installable firmware.**
 
 An independent module for a future derivative of
@@ -8,6 +8,16 @@ builder and flash loader are not changed by this research package.
 
 ## Smooth Live View direction
 **Priority: preserve normal Live View frame cadence.** The new exposure core calculates a display-only gain from selected versus actual live exposure, without enabling native shutter-speed effect. dev.5 traces the native LCD/EVF control path to hardware display registers and identifies a signed thirds-of-stop meter candidate. No safe display-only GF1 backend has been validated on hardware. See [dev.5 research](docs/display-meter-research.md). See [smooth preview design and feedback research](docs/smooth-preview.md).
+
+## dev.6.1: diagnostic visibility fix
+First hardware report: Film Hook menu opens but the dev.6 diagnostic is not
+visible. Static review identified a concrete rejected valid framebuffer return:
+the stock plane-0 getter can return 0x1064d000 or 0x106cb900, mapped by upstream
+to the uncached addresses. dev.6 rejected both. dev.6.1 accepts those exact
+known constants, preserves bounds checks, adds a D61 DIAG label under NO FILM
+and displays observations with MATCH/CHANGING/READ FAIL status. See
+[visibility investigation](docs/diagnostic-visibility.md). This fix still
+requires on-device verification. No auto-preview writes are enabled.
 
 ## Upstream v1.0.1 support
 

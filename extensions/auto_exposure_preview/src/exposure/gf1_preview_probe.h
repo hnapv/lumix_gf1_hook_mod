@@ -32,6 +32,15 @@ typedef struct {
  */
 bool gf1_probe_capture(gf1_probe_read read, void *opaque, gf1_probe_snapshot *out);
 
+/* For on-screen diagnostic observation ONLY. A changing sample is displayed
+ * with an explicit warning, and must never drive exposure-control logic.
+ * On read failure the output is untouched. Matching is not atomicity. */
+typedef enum {
+    GF1_PROBE_READ_FAILED=0, GF1_PROBE_MATCHING=1, GF1_PROBE_CHANGING=2
+} gf1_probe_observation;
+gf1_probe_observation gf1_probe_observe(gf1_probe_read read, void *opaque,
+                                        gf1_probe_snapshot *out);
+
 /* Only a diagnostic label, NOT an authorization for native activation.
  * No AF, capture, lens, flash or power-state checks are performed here. */
 bool gf1_probe_candidate_manual(const gf1_probe_snapshot *s);
