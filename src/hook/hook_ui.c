@@ -1,10 +1,10 @@
 /*
- * hook_ui.c - Q.MENU 1.0s single-button hold trigger & Film Hook UI (SD-resident A:\GF1HOOK.BIN).
+ * hook_ui.c - Q.MENU fast single-button hold trigger & Film Hook UI (SD-resident A:\GF1HOOK.BIN).
  *
  * Opening Film Hook:
- *   * Hold Q.MENU alone for ~1.0s (10 x 100ms RTOS timer ticks)
+ *   * Hold Q.MENU alone for ~0.25-0.4s (2 x 100ms RTOS timer ticks)
  *   * OR instant shortcut: Hold Q.MENU + tap RIGHT
- *   * Short tap (< 1.0s) of Q.MENU stays 100% stock Q.MENU.
+ *   * Short tap (< 0.2s) of Q.MENU stays 100% stock Q.MENU.
  *
  * Controls while Film Hook is open:
  *   LEFT / RIGHT / Rear Dial : browse film rolls (1 tap = 1 roll, zero tear)

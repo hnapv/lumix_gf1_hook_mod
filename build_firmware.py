@@ -235,6 +235,10 @@ def main():
         action="store_true",
         help="Japanese (JDM) GF1 mode: apply 5-byte All-Languages unlock to both mod & restore firmware",
     )
+    # Firmware version registry (NEVER reuse or lower upd_ver on future Flash-loader releases!):
+    #   Stock v1.22 : 0x0030 (GF1__122.bin)
+    #   Mod v1.0.x  : 0x0031 (GF1__123.bin), Restore: 0x0032 (GF1__124.bin)
+    #   Next Flash  : 0x0033 (GF1__125.bin), Restore: 0x0034 (GF1__126.bin)
     ap.add_argument(
         "--version",
         default="1.23",
@@ -403,7 +407,7 @@ def main():
     print(f"  1. Copy ONLY {mod_name} to the root of a freshly formatted SD card and flash via Playback.")
     print(f"  2. After reboot, delete {mod_name} from the SD card.")
     print("  3. Copy GF1HOOK.BIN and GF1LOOKS.BIN to the root of your SD card.")
-    print("  4. In Live View, hold Q.MENU for 1 second to open the Film Hook overlay!")
+    print("  4. In Live View, hold Q.MENU briefly (~0.3s) to open the Film Hook overlay!")
 
 
 if __name__ == "__main__":
