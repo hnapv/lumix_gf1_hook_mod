@@ -41,7 +41,7 @@ ANCHORS_V101={
 
 MODULES=("ap_controller.h","gf1_v122_preview_map.h","gf1_preview_probe.h",
          "gf1_preview_probe.c","gf1_diag_text.h","gf1_diag_text.c",
-         "gf1_diag_target.h","gf1_diag_target.c","gf1_diag_fb.h")
+         "gf1_diag_target.h","gf1_diag_target.c","gf1_diag_fb.h","gf1_diag_menu.h")
 def replace_once(s,old,new):
     if s.count(old)!=1: raise ValueError("integration anchor mismatch: "+old[:100])
     return s.replace(old,new,1)
@@ -69,16 +69,21 @@ def prepare(upstream,out,profile="v1.0.0"):
     # Use upstream-compatible ABI/entry/linker/packer; replace the Makefile
     # with a diagnostic-only build. There is no Flash loader target.
     osd=data["src/hook/osd.c"]
+    # dev.6.2 deliberately restores the normal upstream flip body.
+    # Only the title in the already working NO FILM renderer changes.
     osd=replace_once(osd,'#include "osd.h"',
-         '#include "osd.h"\n#include "../exposure_diag/gf1_diag_text.h"\n#include "../exposure_diag/gf1_diag_target.h"\n#include "../exposure_diag/gf1_diag_fb.h"')
-    # Marker in the existing, known-working NO FILM menu title.
-    osd=replace_once(osd, '"STOCK COLOR", CLUT_WHITE', '"D61 DIAG", CLUT_WHITE')
+         '#include "osd.h"\n#include "../exposure_diag/gf1_diag_menu.h"\n#include "../exposure_diag/gf1_diag_fb.h"\n#include "../exposure_diag/gf1_v122_preview_map.h"')
+    osd=replace_once(osd, 'static void draw_hook_to_fb(uint32_t buf_idx) {',
+        (ROOT/"integration/osd_menu_diag.inc").read_text()+"\nstatic void draw_hook_to_fb(uint32_t buf_idx) {")
     osd=replace_once(osd,
-        "void osd_on_flip(void) {\n    hook_state_t *st = HOOK_STATE;\n    if (!st->hook_open) return;\n    draw_hook_to_fb(0u);\n}",
-        (ROOT/"integration/osd_diag.inc").read_text()+"\nvoid osd_on_flip(void) {\n"
-        "    hook_state_t *st = HOOK_STATE;\n"
-        "    if (st->hook_open) draw_hook_to_fb(0u);\n"
-        "    ap_diag_draw(st->hook_open);\n}")
+        "    int title_max_x = sw - 82;\n    if (st->selected_idx == 0u) {",
+        "    int title_max_x = sw - 82;\n"
+        "    int diag_title = st->selected_idx == 0u && ap_diag_menu_title(fb, stride, sw, buf_idx);\n"
+        "    if (diag_title) { /* diagnostic owns only the existing title */ }\n"
+        "    else if (st->selected_idx == 0u) {")
+    osd=replace_once(osd, '"STOCK COLOR", CLUT_WHITE', '"D62 FALLBACK", CLUT_WHITE')
+    osd=replace_once(osd, "    draw_text18_clipped(fb, stride, sw - 76, HOOK_Y + 4, sw - 4, cnt, CLUT_SILVER);",
+        "    if (!diag_title) draw_text18_clipped(fb, stride, sw - 76, HOOK_Y + 4, sw - 4, cnt, CLUT_SILVER);")
     data["src/hook/osd.c"]=osd
     data["Makefile"]=(ROOT/"integration/Makefile.diag").read_text()
     # Flash loader does not initialise NOLOAD BSS; reject any BSS at link time.

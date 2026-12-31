@@ -1,5 +1,5 @@
-# GF1 Film Hook – Auto Exposure Preview (v1.1.0-dev.6.1)
-**Research preview / source only. This is NOT installable firmware.**
+# GF1 Film Hook – Auto Exposure Preview (v1.1.0-dev.6.2)
+**Research diagnostic SD runtime. This is NOT flashable firmware or an Auto Preview release.**
 
 An independent module for a future derivative of
 [huubinh-git/lumix_gf1_hook_mod](https://github.com/huubinh-git/lumix_gf1_hook_mod).
@@ -9,7 +9,17 @@ builder and flash loader are not changed by this research package.
 ## Smooth Live View direction
 **Priority: preserve normal Live View frame cadence.** The new exposure core calculates a display-only gain from selected versus actual live exposure, without enabling native shutter-speed effect. dev.5 traces the native LCD/EVF control path to hardware display registers and identifies a signed thirds-of-stop meter candidate. No safe display-only GF1 backend has been validated on hardware. See [dev.5 research](docs/display-meter-research.md). See [smooth preview design and feedback research](docs/smooth-preview.md).
 
-## dev.6.1: diagnostic visibility fix
+## dev.6.2: menu-only diagnostic and isolation
+Hardware photo confirms D61 DIAG loaded, but the separate panel did not appear.
+User reports the original v1.0.1 menu also flickers. The first key may be ignored;
+whether that also occurs in stock v1.0.1 is not yet established. This build
+restores the exact upstream on-flip body and key/UI code. On NO FILM only,
+the already-working title area displays three compact raw status lines:
+state/app/framebuffer, dimensions/stride/dev.6.1 address guard, mode/ISO/Tv/Av/meter.
+No new painting outside the original menu, no additional refresh, no automatic
+preview or gain control. For test steps see [visibility](docs/diagnostic-visibility.md).
+
+## dev.6.1: previous diagnostic visibility attempt
 First hardware report: Film Hook menu opens but the dev.6 diagnostic is not
 visible. Static review identified a concrete rejected valid framebuffer return:
 the stock plane-0 getter can return 0x1064d000 or 0x106cb900, mapped by upstream
@@ -22,9 +32,7 @@ requires on-device verification. No auto-preview writes are enabled.
 ## Upstream v1.0.1 support
 
 dev.6 merges the original v1.0.1 release into the development branch, preserving
-its updated recipes, shorter Q.MENU hold and Film Studio. The diagnostic keeps
-the same eight read-only lines and does not modify the flash builder or the
-film recipe file. See [compatibility audit](docs/upstream-v101.md).
+its updated recipes, shorter Q.MENU hold and Film Studio. The diagnostic does not modify the flash builder or the film recipe file. See [compatibility audit](docs/upstream-v101.md).
 
 ## Intended behavior
 - Auto exposure simulation in still-photo M mode; changes to ISO, Tv, Av update
@@ -74,7 +82,7 @@ anchors. No firmware image is bundled.
 
 ## Status
 The portable controller, read-only probe, diagnostic formatter and sixteen
-Python tests pass on a host PC. The full exact-stock verifier passes, including 33 new display / meter anchors. The diagnostic now displays eight raw lines for hardware correlation, reading only traced RAM fields. The host-only calibrated-meter planner passes all 38 in-range third-stop/polarity combinations. The smooth core passes 2,049 EV cases on PC. The
+Python tests pass on a host PC. The full exact-stock verifier passes, including 33 new display / meter anchors. dev.6.2 displays three compact menu-only lines for hardware correlation, reading only traced RAM fields. The host-only calibrated-meter planner passes all 38 in-range third-stop/polarity combinations. The smooth core passes 2,049 EV cases on PC. The
 native message path is traced into the image-processing mailbox and requested /
 applied state candidates. Source integration into audited upstream v1.0.0
 passes host C syntax checks. The local research host has no AM33 compiler. GitHub Actions now builds the
@@ -92,7 +100,7 @@ FNV-1a 3C86AC80 and SHA-256
 The CI artifact is for diagnostic developer review only, not a flash image or
 an automatic-preview release. It is retained for seven days.
 
-The dev.6 build targets the v1.0.1 loader and remains diagnostic-only; the meter planner has no camera backend and is not linked into the runtime. The diagnostic reads display-driver RAM shadows rather than touching MMIO.
+The dev.6 build targets the v1.0.1 loader and remains diagnostic-only; the meter planner has no camera backend and is not linked into the runtime. Prior diagnostic builds read display-driver RAM shadows rather than touching MMIO. dev.6.2 reads only a small subset from the UI and meter feedback.
 
 The diagnostic source build is deliberately separate from the normal Film Hook
 build. It does not activate Preview automatically. The actual Auto Preview

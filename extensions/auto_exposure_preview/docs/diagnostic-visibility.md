@@ -1,3 +1,45 @@
+# dev.6.2 – menu-only diagnostic (2027-01-01)
+
+Real GF1 photo confirms NO FILM D61 DIAG, but no external diagnostic panel.
+The user confirms the original v1.0.1 also flickers. The first-key issue still
+needs a baseline test. Do not assume an OSD-address guard was the sole cause.
+Do not try to fix key handling or the native buffer flip until isolated.
+
+dev.6.2 restores the upstream osd_on_flip implementation and leaves all other
+UI, key, refresh, loader, film recipe and flash code unchanged. Only when
+NO FILM (OFF STOCK) is highlighted, the existing menu title area is replaced
+with three compact 5x7 lines:
+- D62 OFF S / A / FB: raw UI state, actual app getter and raw plane-0 pointer.
+- W / H / STR / GUARD: dimensions, stride and whether dev.6.1's framebuffer
+  guard would accept the observed geometry/address.
+- M / ISO / TV / AV / EV / UI: raw mode, selected-setting and meter candidates.
+
+All fields are hex. These are instantaneous observations while the Film Hook
+menu owns the UI, NOT synchronized live-view measurements, calibrated EV,
+or measured frame cadence. Title helper uses the original renderer's
+framebuffer, verifies text bounds and falls back to NO FILM D62 FALLBACK
+if unsafe. No separate panel expected in Live View. No exposure register
+writes, new ISR, gain adjustment or automatic Preview.
+
+## Device test
+1. Turn camera off; back up original matching GF1HOOK.BIN.
+2. With the installed official v1.0.1 loader, replace only GF1HOOK.BIN on SD,
+   leaving GF1LOOKS.BIN unchanged. Do not flash any GF1__*.bin.
+3. On M, set fixed ISO and aperture, e.g. ISO 800, f/2.0. Set 1/125 sec.
+4. Open Film Hook with long Q.MENU, release it, navigate to OFF STOCK (index 0).
+   Photograph the three rows or fallback label. Tap MENU/SET once after a
+   short wait; report whether it closes immediately.
+5. Point the camera at the same scene, change to 1/500 sec, then reopen OFF
+   STOCK and photograph again. After close, compare flicker and responsiveness.
+6. With the original v1.0.1 runtime restored and a full power cycle, repeat
+   the first-key test. If it also ignores the first key, treat that separately
+   from the exposure work. If camera becomes unresponsive, stop testing and
+   power off before returning to the original SD file.
+
+These checks provide a limited hardware observation, not proof of safe
+display gain or a working exposure preview.
+
+---
 # dev.6.1 diagnostic visibility fix (2027-01-01)
 User reports normal Live View with no diagnostic, but the Film Hook menu opens.
 This does not alone prove which SD binary is loaded. There is a concrete static

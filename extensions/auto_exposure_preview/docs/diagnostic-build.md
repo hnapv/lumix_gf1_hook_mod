@@ -1,12 +1,10 @@
-# dev.6.1 diagnostic SD runtime (developer-only)
+# dev.6.2 diagnostic SD runtime (developer-only)
 
-This is **not Auto Preview yet**, and no diagnostic binary has been validated
-on a real GF1. It displays raw internal values without writing them or calling
-native exposure functions. The original Film Hook overlay takes precedence.
-The research display uses the upstream post-draw framebuffer hook only in
-record/live-view (app mode 1, UI state 1); it does not force refresh or add
-persistent patches. A RAM crash is still possible; remove the SD runtime only
-with the camera off. Do not flash a new firmware to test the overlay.
+This is **not Auto Preview yet**. The previous D61 marker was visible on the
+user's hardware but its separate panel was not. dev.6.2 shows only three
+compact status lines in the existing NO FILM title. No extra Live View
+drawing or exposure writes. A RAM crash is still possible; remove the SD
+runtime only with the camera off. Never flash a new firmware for this test.
 
 ## Build from a reviewed upstream checkout
 
@@ -40,39 +38,11 @@ on hardware.
 
 ## Test plan (only after a reviewed actual cross-build)
 
-Use a camera which ALREADY has the matching upstream Film Hook loader installed.
-For dev.6 CI artifacts, this means the official v1.0.1 loader.
-Verify the standard v1.0.1 runtime works normally before testing.
-Backup the original SD files, turn off the camera and use the separate
-diagnostic runtime on a spare SD. Keep `GF1LOOKS.BIN` unchanged. The loader
-expects the file name GF1HOOK.BIN; rename a reviewed diagnostic runtime for
-that card only. Open Film Hook once using long Q.MENU, then close normally.
-Select NO FILM; D61 DIAG should replace STOCK COLOR. The diagnostic panel should appear above the Film Hook menu and in recording Live View. See diagnostic-visibility.md for the visibility fix and status line. In other screens
-the panel should not draw. Stock Preview is still manual.
+For dev.6.2 CI artifacts use a GF1 with the matching Film Hook v1.0.1 loader.
+See [menu diagnostics and hardware test](diagnostic-visibility.md).
+No changes to firmware version, languages, recipe data or key handling.
+The menu diagnostic deliberately does not claim synchronized exposure
+feedback, working automatic Preview, or a fix to original menu flicker.
 
-Record photos/video of the status line and eight data lines for P/A/S/M. In M, change each setting
-individually and note which hexadecimal field changes; do not interpret raw
-values as photographic units. Test stock Preview, DISPLAY and exit separately.
-Record requested and applied ISP mode; there can be asynchronous lag.
-Do not attempt an experimental flash update. If the camera or display behaves
-unexpectedly, turn it off, replace the original SD file and stop testing.
-This is a diagnostic-only plan, not a claim that the camera is recoverable
-from all possible runtime failures.
-
-| Line | Meaning |
-|---|---|
-| MODE / SUB / MOV | Candidate shooting mode, submode, movie flag |
-| ISO / TV / AV | Raw settings candidates |
-| PREVIEW / SUB / UI / CMD | Stock bit, Preview submode, UI indicator, command byte |
-| REQ / AP / PIPE | Requested mode, mode transition state, pipeline state (candidates) |
-| FB / AM / 8E / 90 | Raw feedback word, M-assistance candidate and two raw halfwords |
-| 92 / 94 / 96 / 9A / A4 | Additional UI-feedback halfwords (not EV values) |
-| METER / UI / BR / CT | Separate signed meter candidate (raw halfword & UI byte), LCD menu indexes |
-| OUT / G / B | Output-route byte and two driver shadow values (not calibrated gain) |
-
-See [smooth preview](smooth-preview.md) for the fixed-scene/changed-light correlation plan.
-The output is intended to resolve physical-mode/setting correlation and
-the distinction between a requested preview and its applied state. It must not
-be used as proof of accurate exposure simulation.
-
-See [dev.5 display and meter evidence](display-meter-research.md) for the revised targeted hardware plan.
+See [smooth preview](smooth-preview.md) for the fixed-scene/changed-light correlation plan
+and [dev.5 display and meter evidence](display-meter-research.md).

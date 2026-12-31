@@ -10,8 +10,7 @@ CFLAGS := -Os -mno-am33 -Wall -Wextra -ffreestanding -fno-builtin -fno-pie \
 ASFLAGS := -mno-am33 -Isrc
 LDFLAGS := -nostdlib -Wl,--gc-sections -T src/gf1_hook.ld -Lsrc
 BUILD := build
-OBJS := $(BUILD)/hook_trampolines.o $(BUILD)/gf1_abi.o $(BUILD)/colour.o $(BUILD)/osd.o $(BUILD)/hook_ui.o \
-        $(BUILD)/gf1_preview_probe.o $(BUILD)/gf1_diag_text.o $(BUILD)/gf1_diag_target.o
+OBJS := $(BUILD)/hook_trampolines.o $(BUILD)/gf1_abi.o $(BUILD)/colour.o $(BUILD)/osd.o $(BUILD)/hook_ui.o
 VPATH := src/hook src/platform src/colour src/exposure_diag
 .PHONY: all clean
 all: $(BUILD)/GF1HOOK.DIAG.BIN
