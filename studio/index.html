@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumix DMC-GF1 Film Hook Studio</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-box">
+      <div class="brand-logo">GF1</div>
+      <div>
+        <div class="brand-title">Lumix GF1 Film Hook Studio</div>
+        <div class="brand-sub">Venus Engine HD ISP Control Panel &amp; GF1LOOKS.BIN Builder</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-ghost" id="btnUndo" title="Undo (Ctrl+Z)" disabled>&#8630; Undo</button>
+      <button class="btn btn-ghost" id="btnRedo" title="Redo (Ctrl+Y)" disabled>&#8631; Redo</button>
+      <button class="btn" id="btnLoadPhoto" title="Open your own JPG/PNG photo for live grading preview">Open Photo</button>
+      <button class="btn" id="btnOpenBin" title="Load an existing GF1LOOKS.BIN file">Open LOOKS.BIN</button>
+      <button class="btn" id="btnQuickImport" title="Import .cube LUT or .xmp Lightroom preset into active slot">Import .cube / .xmp</button>
+      <button class="btn btn-ghost" id="btnSaveJpg" title="Save graded preview image as JPG">Save Preview</button>
+      <button class="btn btn-accent" id="btnExportBin" title="Export ready-to-use GF1LOOKS.BIN for SD card">Export GF1LOOKS.BIN</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Sidebar: 63 Film Slots -->
+    <aside class="slot-sidebar">
+      <div class="sidebar-head">
+        <div class="sidebar-row">
+          <span style="font-weight:700;font-size:12px;">FILM ROLLS (<span id="slotCountLbl">63</span>)</span>
+          <button class="btn btn-sm btn-ghost" id="btnResetSlot" title="Revert current slot to its loaded state">Reset Slot</button>
+        </div>
+        <input class="search-input" id="slotSearch" placeholder="Search film, brand, slot #...">
+        <div class="filter-pills">
+          <button class="pill active" data-filter="all">All</button>
+          <button class="pill" data-filter="color">Color</button>
+          <button class="pill" data-filter="bw">B&amp;W</button>
+          <button class="pill" data-filter="mod">Edited</button>
+        </div>
+      </div>
+      <div class="slot-list" id="slotList"></div>
+    </aside>
+
+    <!-- Center: Live Photo Preview + Histogram -->
+    <section class="preview-pane" id="previewPane">
+      <div class="preview-toolbar">
+        <div class="pv-group">
+          <div class="seg-ctrl" id="compareSeg">
+            <button class="seg-btn" data-mode="after">After</button>
+            <button class="seg-btn active" data-mode="split">Split</button>
+            <button class="seg-btn" data-mode="before">Before</button>
+          </div>
+          <div class="seg-ctrl" id="illumSeg" title="Preview how GF1 interpolates Daylight vs Warm/Tungsten matrices">
+            <button class="seg-btn active" data-warm="0">Day 5500K</button>
+            <button class="seg-btn" data-warm="0.5">Mixed</button>
+            <button class="seg-btn" data-warm="1">Warm 3200K</button>
+          </div>
+        </div>
+        <div class="pv-group">
+          <button class="btn btn-sm btn-ghost" id="btnSamplePhoto" title="Switch back to built-in colour checker & skin/sky test photo">Test Chart</button>
+          <span class="hint" style="font-size:10px;">Hold <b>SPACE</b> = Original</span>
+        </div>
+      </div>
+
+      <div class="canvas-stage" id="canvasStage">
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="previewCanvas" width="900" height="600"></canvas>
+          <div class="split-line" id="splitLine" style="left:50%;">
+            <div class="split-handle">&harr;</div>
+          </div>
+          <div class="pv-tag left" id="tagLeft">STOCK GF1</div>
+          <div class="pv-tag right" id="tagRight">FILM LOOK</div>
+        </div>
+        <div class="drop-overlay" id="dropOverlay">Drop Photo (.jpg/.png), LUT (.cube), Preset (.xmp), or GF1LOOKS.BIN</div>
+      </div>
+
+      <div class="preview-hud">
+        <div class="hud-look">
+          <canvas id="hudCanister" width="44" height="44"></canvas>
+          <div class="hud-info">
+            <div class="hud-title" id="hudTitle">#01 Kodak Portra 160</div>
+            <div class="hud-sub" id="hudSub">Tone 512/512 | Day Mat [0,16,32,0 | 72,80,96,88]</div>
+          </div>
+        </div>
+        <canvas id="histCanvas" width="210" height="44"></canvas>
+      </div>
+    </section>
+
+    <!-- Right Inspector Panel -->
+    <aside class="controls-pane">
+      <nav class="tabs" id="mainTabs">
+        <button class="tab-btn active" data-tab="tone">Tone</button>
+        <button class="tab-btn" data-tab="colour">Colour</button>
+        <button class="tab-btn" data-tab="hsl">12-HSL</button>
+        <button class="tab-btn" data-tab="import">Import</button>
+        <button class="tab-btn" data-tab="canister">Canister</button>
+      </nav>
+
+      <div class="controls-body">
+        <!-- TAB 1: TONE CURVE -->
+        <div class="tab-panel active" id="tab-tone">
+          <div class="card">
+            <div class="card-head">
+              <span>GF1 28-Segment Tone Curve</span>
+              <span class="badge-hw" id="toneSumBadge">SUM 512/512</span>
+            </div>
+            <div class="curve-box">
+              <canvas id="toneCanvas" width="370" height="260"></canvas>
+            </div>
+            <div class="hint">Drag any gold control point directly on the curve, or adjust the tone sliders below. Dashed line = GF1 Standard.</div>
+            <div class="sidebar-row">
+              <select class="txt-input" id="baseCurveSel" style="width:65%;">
+                <option value="current">Base: Current Slot Curve</option>
+                <option value="std">Base: GF1 Standard</option>
+                <option value="linear">Base: Linear Sensor</option>
+                <option value="soft">Base: Filmic Soft S-Curve</option>
+                <option value="punch">Base: Slide Punch Contrast</option>
+                <option value="matte">Base: Faded Matte Print</option>
+              </select>
+              <button class="btn btn-sm" id="btnResetTone">Reset Tone</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Tone Shaping (GF1 Hardware Curve)</span></div>
+            <div class="srow"><label>Exposure</label><input type="range" id="slExp" min="-1.5" max="1.5" step="0.02" value="0"><span class="sval" id="vExp">0.00</span></div>
+            <div class="srow"><label>Contrast</label><input type="range" id="slCon" min="0.55" max="1.75" step="0.01" value="1"><span class="sval" id="vCon">1.00</span></div>
+            <div class="srow"><label>Contrast Pivot</label><input type="range" id="slPiv" min="0.25" max="0.68" step="0.01" value="0.45"><span class="sval" id="vPiv">0.45</span></div>
+            <div class="srow"><label>Blacks / Lift</label><input type="range" id="slBlk" min="-0.08" max="0.18" step="0.005" value="0"><span class="sval" id="vBlk">0.00</span></div>
+            <div class="srow"><label>Shadows / Toe</label><input type="range" id="slShd" min="-1" max="1" step="0.02" value="0"><span class="sval" id="vShd">0.00</span></div>
+            <div class="srow"><label>Midtones</label><input type="range" id="slMid" min="0.65" max="1.5" step="0.01" value="1"><span class="sval" id="vMid">1.00</span></div>
+            <div class="srow"><label>Highlights</label><input type="range" id="slHi" min="-1" max="1" step="0.02" value="0"><span class="sval" id="vHi">0.00</span></div>
+            <div class="srow"><label>Whites / Peak</label><input type="range" id="slWht" min="0.82" max="1.0" step="0.005" value="1"><span class="sval" id="vWht">1.00</span></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: COLOUR & MATRIX -->
+        <div class="tab-panel" id="tab-colour">
+          <div class="card">
+            <div class="card-head">
+              <span>Colour Mode &amp; Illuminant</span>
+              <button class="btn btn-sm" id="btnResetColour">Reset Matrix</button>
+            </div>
+            <div class="toggle-row">
+              <label for="chkMono">Monochrome (True Hardware B&amp;W)</label>
+              <input type="checkbox" id="chkMono" style="width:16px;height:16px;accent-color:var(--accent);">
+            </div>
+            <div class="sidebar-row" id="bwFilterRow" style="display:none;">
+              <span class="hint">B&amp;W Contrast Filter:</span>
+              <div class="seg-ctrl" id="bwFilterSeg">
+                <button class="seg-btn active" data-bwf="none">Std</button>
+                <button class="seg-btn" data-bwf="yel">Yel</button>
+                <button class="seg-btn" data-bwf="org">Org</button>
+                <button class="seg-btn" data-bwf="red">Red</button>
+                <button class="seg-btn" data-bwf="grn">Grn</button>
+              </div>
+            </div>
+            <div class="sidebar-row">
+              <span class="hint">Edit Matrix Target:</span>
+              <div class="seg-ctrl" id="matTargetSeg">
+                <button class="seg-btn active" data-tgt="both">Day + Warm</button>
+                <button class="seg-btn" data-tgt="day">Day Only</button>
+                <button class="seg-btn" data-tgt="warm">Warm Only</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="colourSlidersCard">
+            <div class="card-head"><span>Global Colour &amp; Balance</span></div>
+            <div class="srow"><label>Saturation</label><input type="range" id="slSat" min="0" max="180" step="1" value="100"><span class="sval" id="vSat">100%</span></div>
+            <div class="srow"><label>Global Hue</label><input type="range" id="slHue" min="-30" max="30" step="0.5" value="0"><span class="sval" id="vHue">0&deg;</span></div>
+            <div class="srow"><label>Warmth (B&harr;A)</label><input type="range" id="slWarm" min="-100" max="100" step="1" value="0"><span class="sval" id="vWarm">0</span></div>
+            <div class="srow"><label>Tint (G&harr;M)</label><input type="range" id="slTint" min="-100" max="100" step="1" value="0"><span class="sval" id="vTint">0</span></div>
+            <div class="srow"><label>Red Axis (Cr+)</label><input type="range" id="slCrP" min="30" max="170" step="1" value="100"><span class="sval" id="vCrP">100%</span></div>
+            <div class="srow"><label>Cyan Axis (Cr-)</label><input type="range" id="slCrN" min="30" max="170" step="1" value="100"><span class="sval" id="vCrN">100%</span></div>
+            <div class="srow"><label>Blue Axis (Cb+)</label><input type="range" id="slCbP" min="30" max="170" step="1" value="100"><span class="sval" id="vCbP">100%</span></div>
+            <div class="srow"><label>Yellow Axis (Cb-)</label><input type="range" id="slCbN" min="30" max="170" step="1" value="100"><span class="sval" id="vCbN">100%</span></div>
+            <div class="srow"><label>Cross Mix R&rarr;B</label><input type="range" id="slXrb" min="-60" max="60" step="1" value="0"><span class="sval" id="vXrb">0</span></div>
+            <div class="srow"><label>Cross Mix B&rarr;R</label><input type="range" id="slXbr" min="-60" max="60" step="1" value="0"><span class="sval" id="vXbr">0</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Matrix Sent to GF1 ISP</span>
+              <span class="badge-hw">8 &times; int16</span>
+            </div>
+            <div class="hint">Daylight Matrix (<code>+0x14</code>) — direct Venus Engine HD hardware coefficients:</div>
+            <div class="mat-grid" id="matDayGrid"></div>
+            <div class="hint" style="margin-top:4px;">Warm / Tungsten Matrix (<code>+0x18</code>):</div>
+            <div class="mat-grid" id="matWarmGrid"></div>
+          </div>
+        </div>
+
+        <!-- TAB 3: 12-SECTOR HSL -->
+        <div class="tab-panel" id="tab-hsl">
+          <div class="card">
+            <div class="card-head">
+              <span>GF1 12-Sector Colour Wheel</span>
+              <button class="btn btn-sm" id="btnResetHsl">Reset 12-HSL</button>
+            </div>
+            <div class="wheel-wrap">
+              <canvas id="wheelCanvas" width="220" height="220"></canvas>
+            </div>
+            <div class="sidebar-row">
+              <div class="seg-ctrl" id="hslTargetSeg">
+                <button class="seg-btn active" data-tgt="both">Day + Warm</button>
+                <button class="seg-btn" data-tgt="day">Day</button>
+                <button class="seg-btn" data-tgt="warm">Warm</button>
+              </div>
+              <select class="txt-input" id="hslPresetSel" style="width:140px;height:26px;">
+                <option value="">Quick Color Mix...</option>
+                <option value="neutral">GF1 Standard</option>
+                <option value="kodak">Kodak Warm Skin</option>
+                <option value="fuji">Fuji Teal &amp; Green</option>
+                <option value="classicneg">Classic Neg Shift</option>
+                <option value="vivid">Velvia Vivid</option>
+                <option value="muted">Muted Cinema</option>
+              </select>
+            </div>
+            <div class="hint">GF1 ISP natively executes <b>12-Sector Hue (B[0..11])</b> and <b>Chroma/Sat (A[0..11])</b> in hardware (MMIO <code>0x9C002032</code>).</div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>12-Band Hue / Saturation / Lightness</span>
+              <span class="badge-hw">A[12] + B[12]</span>
+            </div>
+            <div class="sector-tabs" id="sectorChips"></div>
+            <div id="sectorDetail" style="display:flex;flex-direction:column;gap:8px;margin-top:4px;"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: IMPORT (.CUBE / .XMP / JSON) -->
+        <div class="tab-panel" id="tab-import">
+          <div class="card">
+            <div class="card-head">
+              <span>Import .CUBE LUT or .XMP Preset</span>
+              <span class="badge-hw">Auto-Fit to GF1</span>
+            </div>
+            <div class="import-drop" id="importDrop">
+              <div style="font-weight:700;color:var(--accent);margin-bottom:4px;">Click or Drop .cube / .xmp File Here</div>
+              <div class="hint">Supports 1D/3D Adobe .cube LUTs (17&sup3;, 33&sup3;, 65&sup3;) &amp; Lightroom / Camera Raw .xmp presets.</div>
+            </div>
+            <div class="srow">
+              <label>Fit Strength</label>
+              <input type="range" id="slImportStr" min="10" max="100" step="5" value="100">
+              <span class="sval" id="vImportStr">100%</span>
+            </div>
+            <div class="toggle-row">
+              <label for="chkImportRename">Auto-name slot from imported file</label>
+              <input type="checkbox" id="chkImportRename" checked style="width:15px;height:15px;accent-color:var(--accent);">
+            </div>
+            <div class="import-report" id="importReport"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Share Single Look (.json)</span></div>
+            <div class="hint">Export or import just the currently selected film slot as a lightweight JSON recipe file.</div>
+            <div class="sidebar-row">
+              <button class="btn" id="btnExportJson" style="flex:1;justify-content:center;">Export Slot JSON</button>
+              <button class="btn" id="btnImportJson" style="flex:1;justify-content:center;">Import Slot JSON</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: CANISTER & METADATA -->
+        <div class="tab-panel" id="tab-canister">
+          <div class="card">
+            <div class="card-head"><span>GF1 LCD Canister Preview</span><span class="badge-hw">46&times;68 px</span></div>
+            <div class="wheel-wrap" style="padding:12px;">
+              <canvas id="canPreviewCanvas" width="140" height="168"></canvas>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Brand (max 15 chars)</label>
+                <input class="txt-input" id="inpBrand" maxlength="15">
+              </div>
+              <div class="field">
+                <label>Canister Style</label>
+                <select class="txt-input" id="selCanStyle">
+                  <option value="0">Auto (from Brand/Name)</option>
+                  <option value="7">Cream + Cyan (Kodak Gold Alt)</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Film Name (max 31 chars)</label>
+              <input class="txt-input" id="inpName" maxlength="31">
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Canister Line 1 (6 chars best)</label>
+                <input class="txt-input" id="inpL1" maxlength="15">
+              </div>
+              <div class="field">
+                <label>Canister Line 2 (6 chars best)</label>
+                <input class="txt-input" id="inpL2" maxlength="15">
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Slot Management</span></div>
+            <div class="sidebar-row">
+              <select class="txt-input" id="selCopyFrom" style="flex:1;"></select>
+              <button class="btn btn-sm" id="btnCopyFrom">Copy Into Current</button>
+            </div>
+            <div class="sidebar-row">
+              <button class="btn btn-sm" id="btnMakeBlankColor" style="flex:1;justify-content:center;">Blank Color Slot</button>
+              <button class="btn btn-sm" id="btnMakeBlankMono" style="flex:1;justify-content:center;">Blank B&amp;W Slot</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <div id="statusLeft"><span class="status-ok">&#9679;</span> Ready</div>
+    <div id="statusRight">GF1LOOKS.BIN | 63 slots | 16,160 B</div>
+  </footer>
+
+  <!-- Hidden file inputs -->
+  <input type="file" id="filePhoto" accept="image/*" hidden>
+  <input type="file" id="fileBin" accept=".bin,.BIN" hidden>
+  <input type="file" id="fileImport" accept=".cube,.CUBE,.xmp,.XMP" hidden>
+  <input type="file" id="fileJson" accept=".json" hidden>
+
+  <script src="gf1_engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

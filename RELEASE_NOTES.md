@@ -1,4 +1,16 @@
-# Lumix DMC-GF1 Film Hook Mod
+# Lumix DMC-GF1 Film Hook Mod — v1.0.1
+
+## What's New in v1.0.1
+- **Hardware-Calibrated GF1 Venus Engine HD Colour Model:** Fixed 12-sector Hue polarity (`-B` = CCW/Teal, `+B` = CW/Yellow), Chroma scaling (`(64 + A)/64`), and sector centers (`30·k + 15°`) verified directly on real DMC-GF1 hardware — app preview and in-camera output now match.
+- **Rebuilt All 63 Film Simulation Recipes (`GF1LOOKS.BIN`):** Full 12-sector Hue & Chroma fitting calibrated to GF1's real ISP tables.
+- **Faster `Q.MENU` Hold Trigger:** Reduced hold threshold from 5 ticks to **2 ticks (`~0.25–0.4 s` real hardware feel)** while keeping short taps 100% stock `Q.MENU`.
+- **Upgrading from v1.0.0:**
+  - New installs from stock `GF1__122.bin`: use default `python build_firmware.py GF1__122.bin` (`0x0031`).
+  - Existing v1.0.0 International users: run `python build_firmware.py GF1__122.bin --version 1.25 --upd-ver 0x0033` (then copy new `GF1HOOK.BIN` + `GF1LOOKS.BIN`).
+  - Existing PTool/JDM users: pass `--upd-ver` higher than your previous flash (e.g. `--jp --upd-ver 0x1012`).
+- **Added Native Offline Windows `GF1_Film_Studio.exe`:** Included directly in this release (both standalone and inside the ZIP). Edit Tone Curve, Colour Matrix, 12-Sector HSL, import `.cube` LUT / `.xmp` Lightroom presets, Undo/Redo, live Before/After preview, and export `GF1LOOKS.BIN`. Place your generated `out/GF1LOOKS.BIN` next to `GF1_Film_Studio.exe` (or click **Open LOOKS.BIN**) to edit all 63 film rolls.
+
+---
 
 A lightweight, SD-resident **63-roll Film Simulation Hook** for the **Panasonic Lumix DMC-GF1** (Venus Engine HD, MN10300).
 
@@ -38,9 +50,9 @@ Unzip `lumix_gf1_hook_mod-v*.zip`, open a terminal inside the folder, and run **
   python build_firmware.py GF1__122.bin --jp
   ```
 
-- **Upgrading from PTool or an earlier mod** (if the camera ignores `GF1__123.bin`, raise `--upd-ver`):
+- **Upgrading from PTool or an earlier mod** (if the camera ignores `GF1__123.bin`, raise `--upd-ver`, e.g. `0x1010` or `0x2000`):
   ```bash
-  python build_firmware.py GF1__122.bin --jp --upd-ver 0x1008
+  python build_firmware.py GF1__122.bin --jp --upd-ver 0x1010
   ```
 
 This generates 4 verified files inside `./out/`:
@@ -68,7 +80,7 @@ Copy `out/GF1HOOK.BIN` and `out/GF1LOOKS.BIN` to the root directory of your SD c
 | Action | Result |
 |---|---|
 | Short-press **Q.MENU** | Original Panasonic Quick Menu (unchanged) |
-| Hold **Q.MENU** (~1.0 s) *(or Hold **Q.MENU** + tap **▶**)* | Open the **Film Hook** overlay |
+| Hold **Q.MENU** (~0.3 s) *(or Hold **Q.MENU** + tap **▶**)* | Open the **Film Hook** overlay |
 | **◀ / ▶** or Rear Dial | Browse `NO FILM (STOCK)` + 63 film rolls with Live View preview |
 | **▲ / ▼** | Jump ±5 rolls |
 | **MENU/SET** or **Half-Shutter** | Commit selected film roll and close overlay (ready to shoot) |

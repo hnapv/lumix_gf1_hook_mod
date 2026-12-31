@@ -2,13 +2,13 @@
  * sdloader.c - Minimal permanent Flash SD-Loader for Lumix DMC-GF1 v1.22.
  *
  * Flashed ONCE into code cave 0x404F0000 (hooked ONLY from Q.MENU 0x404D1FA4 & qmenu_open 0x4004BC20).
- * When the user holds Q.MENU alone for ~1.0s (10 x 100ms one-shot UI timer ticks):
+ * When the user holds Q.MENU alone for ~0.25s (2 x 100ms one-shot UI timer ticks):
  *   1. Reads A:\GF1HOOK.BIN from the SD card into static free RAM @ 0x7BD96200.
  *   2. Validates magic ("GF1H"), version, size, entry VMA, CRC-32, and FNV-1a.
  *   3. Syncs MN103S I-cache via gf1_cache_sync_hw(0/1) @ 0x4010E403.
  *   4. Transfers control to GF1HOOK.BIN in RAM -> opens Film Hook!
  *
- * Short tap (< 1.0s) or missing SD / GF1HOOK.BIN -> 100% stock Q.MENU, zero side effects.
+ * Short tap (< 0.2s) or missing SD / GF1HOOK.BIN -> 100% stock Q.MENU, zero side effects.
  */
 #include "sdloader.h"
 #include "../platform/gf1_abi.h"

@@ -3,7 +3,7 @@ import struct, sys, unittest, tempfile, hashlib
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
 from verify_diag_elf import validate, BASE, LIMIT
-from prepare_diag import checked_sources, replace_once, prepare, ANCHORS
+from prepare_diag import checked_sources, replace_once, prepare, ANCHORS, ANCHORS_V101
 
 def elf_fixture(machine=89,entry=BASE,addr=BASE,size=4,kind=1):
     # ELF header + two section headers + 4 payload bytes. Synthetic fixture,
@@ -33,6 +33,22 @@ class DiagBuildTests(unittest.TestCase):
                 self.assertEqual(checked_sources(p),{"file":"abc"})
                 (p/"file").write_text("xyz")
                 with self.assertRaises(ValueError): checked_sources(p)
+    def test_profile_selection(self):
+        self.assertEqual(set(ANCHORS),set(ANCHORS_V101))
+        self.assertEqual({k for k in ANCHORS if ANCHORS[k]!=ANCHORS_V101[k]},
+                         {"src/hook/hook_ui.c","src/loader/sdloader.h"})
+        def hashstr(s): return hashlib.sha256(s.encode()).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            with patch("prepare_diag.ANCHORS",{"a":hashstr("old-a"),"b":hashstr("old-b")}), \
+                 patch("prepare_diag.ANCHORS_V101",{"a":hashstr("new-a"),"b":hashstr("new-b")}):
+                (p/"a").write_text("new-a"); (p/"b").write_text("new-b")
+                self.assertEqual(checked_sources(p,"v1.0.1"),{"a":"new-a","b":"new-b"})
+                with self.assertRaises(ValueError): checked_sources(p,"v1.0.0")
+                with self.assertRaises(ValueError): checked_sources(p,"v1.0.2")
+                (p/"b").write_text("old-b")
+                for profile in ("v1.0.0","v1.0.1"):
+                    with self.assertRaises(ValueError): checked_sources(p,profile)
     def test_refuse_existing_and_nested(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)

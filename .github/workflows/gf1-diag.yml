@@ -20,7 +20,7 @@ jobs:
         run: make -C extensions/auto_exposure_preview test
       - name: Prepare isolated diagnostic SD source
         run: |
-          python3 extensions/auto_exposure_preview/tools/prepare_diag.py --upstream "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/gf1diag"
+          python3 extensions/auto_exposure_preview/tools/prepare_diag.py --profile v1.0.1 --upstream "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/gf1diag"
       - name: Obtain upstream-required AM33 GCC 7.3.0
         shell: bash
         run: |
@@ -59,12 +59,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gf1review"
           cp "$RUNNER_TEMP/gf1diag/build/GF1HOOK.DIAG.BIN" "$RUNNER_TEMP/gf1review/"
           cp "$RUNNER_TEMP/gf1diag/build/gf1_hook.elf" "$RUNNER_TEMP/gf1review/"
-          cp extensions/auto_exposure_preview/docs/{diagnostic-build,smooth-preview,display-meter-research}.md "$RUNNER_TEMP/gf1review/"
+          cp extensions/auto_exposure_preview/docs/{diagnostic-build,smooth-preview,display-meter-research,upstream-v101}.md "$RUNNER_TEMP/gf1review/"
           (cd "$RUNNER_TEMP/gf1review" && sha256sum GF1HOOK.DIAG.BIN gf1_hook.elf > SHA256SUMS)
       - name: Save diagnostic for developer review (not a release)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: GF1-dev5-DIAGNOSTIC-ONLY-NOT-AUTO-PREVIEW
+          name: GF1-dev6-v101-DIAGNOSTIC-ONLY-NOT-AUTO-PREVIEW
           path: ${{ runner.temp }}/gf1review/
           retention-days: 7
           if-no-files-found: error

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare a diagnostic-only SD runtime source tree from verified upstream v1.0.0.
+"""Prepare a diagnostic-only SD runtime source tree from reviewed upstream v1.0.0 or v1.0.1.
 
 Never modifies the original repo. Never copies the Flash loader, firmware
 builder, stock Panasonic binary or prebuilt runtime. Requires a NEW output dir.
@@ -30,6 +30,15 @@ ANCHORS={
     "tools/pack_hook.py":"d150da1ae5705d5292d172840a9b32631bffb15935204643441c6e55b70a11d9",
 }
 
+# v1.0.1 (d5cb1fc2fce56d1b40d2bbe06a6996250913a9ce):
+# hook_ui.c comments only; sdloader.h hold-time constants. All other
+# checked sources are byte-identical after normalising line endings.
+ANCHORS_V101={
+    **ANCHORS,
+    "src/hook/hook_ui.c":"fd67b5822d6fbc2c879d9211502d6c3e5699e536dc8096b7c2871596971dd290",
+    "src/loader/sdloader.h":"4e26689099bc17a2f582a83b4f7f26d976b1add37471c913b972f61af50f73f2",
+}
+
 MODULES=("ap_controller.h","gf1_v122_preview_map.h","gf1_preview_probe.h",
          "gf1_preview_probe.c","gf1_diag_text.h","gf1_diag_text.c",
          "gf1_diag_target.h","gf1_diag_target.c")
@@ -37,9 +46,12 @@ def replace_once(s,old,new):
     if s.count(old)!=1: raise ValueError("integration anchor mismatch: "+old[:100])
     return s.replace(old,new,1)
 
-def checked_sources(upstream):
+def checked_sources(upstream,profile="v1.0.0"):
+    if profile=="v1.0.0": anchors=ANCHORS
+    elif profile=="v1.0.1": anchors=ANCHORS_V101
+    else: raise ValueError("unreviewed upstream profile: "+profile)
     result={}
-    for name,expected in ANCHORS.items():
+    for name,expected in anchors.items():
         p=upstream/name
         if not p.is_file() or p.is_symlink(): raise ValueError("missing or symlinked upstream file: "+name)
         s=p.read_text(encoding="utf-8")
@@ -48,12 +60,12 @@ def checked_sources(upstream):
         result[name]=s
     return result
 
-def prepare(upstream,out):
+def prepare(upstream,out,profile="v1.0.0"):
     upstream=upstream.resolve(strict=True)
     out=out.resolve()
     if out.exists() or out==upstream or upstream in out.parents:
         raise ValueError("choose a new output directory outside upstream")
-    data=checked_sources(upstream)
+    data=checked_sources(upstream,profile)
     # Use upstream-compatible ABI/entry/linker/packer; replace the Makefile
     # with a diagnostic-only build. There is no Flash loader target.
     osd=data["src/hook/osd.c"]
@@ -83,13 +95,15 @@ def prepare(upstream,out):
     except BaseException:
         shutil.rmtree(out)
         raise
-    print(f"Prepared DIAGNOSTIC-ONLY source tree: {out}")
+    print(f"Prepared DIAGNOSTIC-ONLY source tree ({profile}): {out}")
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--upstream",type=Path,required=True)
     p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--profile",choices=("v1.0.0","v1.0.1"),default="v1.0.0",
+                   help="exact reviewed upstream source version")
     a=p.parse_args()
-    try: prepare(a.upstream,a.out)
+    try: prepare(a.upstream,a.out,a.profile)
     except (OSError,ValueError) as e: p.exit(1,f"Refusing: {e}\n")
 if __name__=="__main__":main()

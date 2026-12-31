@@ -1,4 +1,4 @@
-# dev.5 diagnostic SD runtime (developer-only)
+# dev.6 diagnostic SD runtime (developer-only)
 
 This is **not Auto Preview yet**, and no diagnostic binary has been validated
 on a real GF1. It displays raw internal values without writing them or calling
@@ -10,21 +10,23 @@ with the camera off. Do not flash a new firmware to test the overlay.
 
 ## Build from a reviewed upstream checkout
 
-Requires the exact v1.0.0 source tag of huubinh-git/lumix_gf1_hook_mod and its
+Requires an exact reviewed v1.0.0 or v1.0.1 source tag of huubinh-git/lumix_gf1_hook_mod and its
 documented AM33 GCC 7.3.0 toolchain. See upstream README and
 [official kernel.org cross-toolchain archive](https://www.kernel.org/pub/tools/crosstool/files/bin/x86_64/7.3.0/).
 The current research host lacks that target compiler. Native C syntax checking
 is NOT target compilation.
 
-From the extension directory, with a separate upstream v1.0.0 checkout:
+From the extension directory, with a separate upstream v1.0.1 checkout:
 
 ```sh
 make test
-python3 tools/prepare_diag.py --upstream /path/to/upstream-v1.0.0 --out /path/to/new-diag-dir
+python3 tools/prepare_diag.py --profile v1.0.1 --upstream /path/to/upstream-v1.0.1 --out /path/to/new-diag-dir
 cd /path/to/new-diag-dir
 make
 python3 tools/pack_hook.py --verify build/GF1HOOK.DIAG.BIN
 ```
+
+For the older v1.0.0 loader, use that exact checkout and `--profile v1.0.0` instead. Do not mix the loader, runtime or recipe versions.
 
 Specify `AM33_ROOT` or `CROSS` for your installed compiler if necessary.
 The preparer refuses unreviewed source changes, checks 16 upstream files,
@@ -38,7 +40,9 @@ on hardware.
 
 ## Test plan (only after a reviewed actual cross-build)
 
-Use a camera which ALREADY has the compatible Film Hook loader installed.
+Use a camera which ALREADY has the matching upstream Film Hook loader installed.
+For dev.6 CI artifacts, this means the official v1.0.1 loader.
+Verify the standard v1.0.1 runtime works normally before testing.
 Backup the original SD files, turn off the camera and use the separate
 diagnostic runtime on a spare SD. Keep `GF1LOOKS.BIN` unchanged. The loader
 expects the file name GF1HOOK.BIN; rename a reviewed diagnostic runtime for

@@ -9,8 +9,8 @@
 
 #define SDLOADER_TIMER_ID   0xC8u        /* timer slot 200 (100% unused by stock GF1) */
 #define SDLOADER_TICK_MS    100u         /* 100 ms per hold-poll tick */
-#define SDLOADER_HOLD_TICKS 10u          /* 10 x 100 ms = 1,000 ms (1.0s) single-button hold */
-#define SDLOADER_HOLD_MS    1000u
+#define SDLOADER_HOLD_TICKS 2u           /* 2 x 100 ms = 200 ms nominal (~0.4-0.5s real HW) */
+#define SDLOADER_HOLD_MS    200u
 #define SDLOADER_QMENU_BIT  0x2000u      /* Q.MENU in *(volatile u32*)GF1_UI_KEY_MASK */
 
 typedef struct __attribute__((packed)) {
