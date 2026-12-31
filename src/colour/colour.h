@@ -32,10 +32,10 @@ typedef struct __attribute__((packed)) {
     uint8_t  tone_exp[14];
     uint16_t tone_deltas[28];
     uint16_t pad0;
-    int16_t  matrix_warm[8];
     int16_t  matrix_day[8];
-    uint8_t  hue_warm[24];
+    int16_t  matrix_warm[8];
     uint8_t  hue_day[24];
+    uint8_t  hue_warm[24];
     /* --- labels --- */
     char     label1[16];
     char     label2[16];

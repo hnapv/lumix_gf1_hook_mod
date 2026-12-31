@@ -4,22 +4,94 @@
  * Installs a 6-byte RAM-only post-draw hook at RAM 0x7BCAD9A5 (called at 0x400A1B06
  * with D0=1 AFTER 0x400A1BA1 finishes clearing & drawing Live View OSD into back buffer
  * fb(0,0), and BEFORE 0x7BC473C9/0x7BC47CE2 flips fb(0,0) atomically onto the LCD).
+ *
+ * Visual layout (360 x 240 square-pixel OSD, bottom bar y = 128..239):
+ *   - Header (y = 128..154): Brand + Film Name (GF1 native FONT18, auto-spaced) + counter
+ *   - 5 vertical 35mm film canisters (46 x 68 px, ratio 1:1.48) with:
+ *       * top protruding spool hub + crimped metallic top/bottom caps
+ *       * 3D cylindrical left highlight & right shadow + brand lower accent band
+ *       * right-side 35mm film leader strip with 4 sprocket perforations
+ *       * crisp centered 5x7 micro-font labels (max 6 chars = 35 px -> never overflows)
  */
 #include "osd.h"
 #include "../colour/colour.h"
 #include "../platform/gf1_v122.h"
 #include "../platform/gf1_abi.h"
 
-#define HOOK_Y       140
-#define HOOK_H       100
-#define CAN_W         56
-#define CAN_H         50
-#define CAN_GAP       10
+#define HOOK_Y       128
+#define HOOK_H       112
+#define CAN_W         46
+#define CAN_BODY_H    52
+#define CAN_GAP       16
 #define VISIBLE_CANS   5
 
 extern void osd_flip_hook_trampoline(void);
 
 static const uint8_t OSD_FLIP_ORIG[6] = { 0xFC, 0x82, 0x70, 0xC3, 0x12, 0x74 };
+
+/* Compact 5x7 column-major bitmap font (bit 0 = top row, bit 6 = bottom row). */
+static const uint8_t FONT5X7_DIGITS[10][5] = {
+    { 0x3E, 0x51, 0x49, 0x45, 0x3E }, /* 0 */
+    { 0x00, 0x42, 0x7F, 0x40, 0x00 }, /* 1 */
+    { 0x62, 0x51, 0x49, 0x49, 0x46 }, /* 2 */
+    { 0x22, 0x41, 0x49, 0x49, 0x36 }, /* 3 */
+    { 0x18, 0x14, 0x12, 0x7F, 0x10 }, /* 4 */
+    { 0x27, 0x45, 0x45, 0x45, 0x39 }, /* 5 */
+    { 0x3C, 0x4A, 0x49, 0x49, 0x30 }, /* 6 */
+    { 0x01, 0x71, 0x09, 0x05, 0x03 }, /* 7 */
+    { 0x36, 0x49, 0x49, 0x49, 0x36 }, /* 8 */
+    { 0x06, 0x49, 0x49, 0x29, 0x1E }, /* 9 */
+};
+
+static const uint8_t FONT5X7_ALPHA[26][5] = {
+    { 0x7E, 0x11, 0x11, 0x11, 0x7E }, /* A */
+    { 0x7F, 0x49, 0x49, 0x49, 0x36 }, /* B */
+    { 0x3E, 0x41, 0x41, 0x41, 0x22 }, /* C */
+    { 0x7F, 0x41, 0x41, 0x22, 0x1C }, /* D */
+    { 0x7F, 0x49, 0x49, 0x49, 0x41 }, /* E */
+    { 0x7F, 0x09, 0x09, 0x09, 0x01 }, /* F */
+    { 0x3E, 0x41, 0x49, 0x49, 0x7A }, /* G */
+    { 0x7F, 0x08, 0x08, 0x08, 0x7F }, /* H */
+    { 0x00, 0x41, 0x7F, 0x41, 0x00 }, /* I */
+    { 0x20, 0x40, 0x41, 0x3F, 0x01 }, /* J */
+    { 0x7F, 0x08, 0x14, 0x22, 0x41 }, /* K */
+    { 0x7F, 0x40, 0x40, 0x40, 0x40 }, /* L */
+    { 0x7F, 0x02, 0x0C, 0x02, 0x7F }, /* M */
+    { 0x7F, 0x04, 0x08, 0x10, 0x7F }, /* N */
+    { 0x3E, 0x41, 0x41, 0x41, 0x3E }, /* O */
+    { 0x7F, 0x09, 0x09, 0x09, 0x06 }, /* P */
+    { 0x3E, 0x41, 0x51, 0x21, 0x5E }, /* Q */
+    { 0x7F, 0x09, 0x19, 0x29, 0x46 }, /* R */
+    { 0x26, 0x49, 0x49, 0x49, 0x32 }, /* S */
+    { 0x01, 0x01, 0x7F, 0x01, 0x01 }, /* T */
+    { 0x3F, 0x40, 0x40, 0x40, 0x3F }, /* U */
+    { 0x1F, 0x20, 0x40, 0x20, 0x1F }, /* V */
+    { 0x3F, 0x40, 0x38, 0x40, 0x3F }, /* W */
+    { 0x63, 0x14, 0x08, 0x14, 0x63 }, /* X */
+    { 0x07, 0x08, 0x70, 0x08, 0x07 }, /* Y */
+    { 0x61, 0x51, 0x49, 0x45, 0x43 }, /* Z */
+};
+
+static const uint8_t FONT5X7_SYM[6][5] = {
+    { 0x00, 0x00, 0x00, 0x00, 0x00 }, /* space */
+    { 0x08, 0x08, 0x08, 0x08, 0x08 }, /* - */
+    { 0x08, 0x08, 0x3E, 0x08, 0x08 }, /* + */
+    { 0x20, 0x10, 0x08, 0x04, 0x02 }, /* / */
+    { 0x00, 0x60, 0x60, 0x00, 0x00 }, /* . */
+    { 0x36, 0x49, 0x55, 0x22, 0x50 }, /* & */
+};
+
+static const uint8_t *glyph5x7(char c) {
+    if (c >= 'a' && c <= 'z') c = (char)(c - ('a' - 'A'));
+    if (c >= '0' && c <= '9') return FONT5X7_DIGITS[c - '0'];
+    if (c >= 'A' && c <= 'Z') return FONT5X7_ALPHA[c - 'A'];
+    if (c == '-') return FONT5X7_SYM[1];
+    if (c == '+') return FONT5X7_SYM[2];
+    if (c == '/') return FONT5X7_SYM[3];
+    if (c == '.') return FONT5X7_SYM[4];
+    if (c == '&') return FONT5X7_SYM[5];
+    return FONT5X7_SYM[0];
+}
 
 static int mem_eq6(const volatile uint8_t *a, const uint8_t *b) {
     for (int i = 0; i < 6; i++) {
@@ -77,16 +149,25 @@ static void draw_border(uint8_t *fb, uint32_t stride, int x, int y, int w, int h
     fill_rect(fb, stride, x + w - 2, y, 2, h, col);
 }
 
-static void draw_text18(uint8_t *fb, uint32_t stride, int x, int y, const char *s, uint8_t fg) {
+static int draw_text18_clipped(uint8_t *fb, uint32_t stride, int x, int y,
+                               int max_x, const char *s, uint8_t fg) {
     const uint32_t *ptrs = (const uint32_t *)GF1_FONT18_PTRS;
-    int max_w = (int)fw_osd_get_width();
-    while (*s && x < max_w - 8) {
+    while (*s) {
         uint8_t ch = (uint8_t)(*s++);
         if (ch < 0x20 || ch > 0x7E) ch = ' ';
         const uint8_t *g = (const uint8_t *)ptrs[ch];
-        if (!g) { x += 6; continue; }
+        if (!g) {
+            if (x + 5 > max_x) break;
+            x += 5;
+            continue;
+        }
         int gw = g[1], gh = g[3];
-        if (gw <= 0 || gw > 24 || gh <= 0 || gh > 24) { x += 6; continue; }
+        if (gw <= 0 || gw > 24 || gh <= 0 || gh > 24) {
+            if (x + 5 > max_x) break;
+            x += 5;
+            continue;
+        }
+        if (x + gw > max_x) break;
         int gstride = (gw + 7) >> 3;
         const uint8_t *bits = g + 5;
         for (int yy = 0; yy < gh; yy++) {
@@ -98,6 +179,31 @@ static void draw_text18(uint8_t *fb, uint32_t stride, int x, int y, const char *
             }
         }
         x += gw + 1;
+    }
+    return x;
+}
+
+static void draw_text5x7_centered(uint8_t *fb, uint32_t stride,
+                                  int box_x, int box_w, int y,
+                                  const char *s, int max_chars, uint8_t fg) {
+    int len = 0;
+    while (s[len] && len < max_chars) len++;
+    while (len > 0 && s[len - 1] == ' ') len--;
+    if (len == 0) return;
+
+    int text_w = len * 6 - 1;
+    int x = box_x + (box_w - text_w) / 2;
+    for (int i = 0; i < len; i++) {
+        const uint8_t *cols = glyph5x7(s[i]);
+        for (int cx = 0; cx < 5; cx++) {
+            uint8_t bits = cols[cx];
+            for (int cy = 0; cy < 7; cy++) {
+                if ((bits >> cy) & 1u) {
+                    fb[(uint32_t)(y + cy) * stride + (uint32_t)(x + cx)] = fg;
+                }
+            }
+        }
+        x += 6;
     }
 }
 
@@ -214,6 +320,87 @@ static void get_canister_palette(const gf1_look_rec_t *r,
     }
 }
 
+static void draw_film_canister(uint8_t *fb, uint32_t stride,
+                               int cx, int cy, int selected,
+                               const gf1_look_rec_t *r) {
+    uint8_t body_col, band_col, fg_col;
+    get_canister_palette(r, &body_col, &band_col, &fg_col);
+
+    /* 1. Protruding top 35mm spool hub (16 x 6 px, centered) */
+    uint8_t spool_col = selected ? CLUT_WHITE : CLUT_SILVER;
+    fill_rect(fb, stride, cx + 14, cy,     18, 6, CLUT_BLACK);
+    fill_rect(fb, stride, cx + 15, cy + 1, 16, 5, spool_col);
+    fill_rect(fb, stride, cx + 22, cy + 1,  2, 4, CLUT_BORDER_DIM);
+
+    /* 2. Top crimped steel end-cap (48 x 5 px, 1 px overhang) */
+    fill_rect(fb, stride, cx - 1, cy + 6, 48, 5, CLUT_BLACK);
+    fill_rect(fb, stride, cx,     cy + 7, 46, 2, CLUT_BORDER_DIM);
+    fill_rect(fb, stride, cx + 3, cy + 7,  6, 2, CLUT_SILVER);
+
+    /* 3. Right-side 35mm film leader strip with 4 sprocket holes */
+    int fx = cx + CAN_W;
+    int fy = cy + 18;
+    fill_rect(fb, stride, fx,     fy,     6, 36, CLUT_BLACK);
+    fill_rect(fb, stride, fx + 1, fy + 2, 4, 32, CLUT_CHARCOAL);
+    for (int s = 0; s < 4; s++) {
+        fill_rect(fb, stride, fx + 2, fy + 4 + s * 8, 2, 3, CLUT_SILVER);
+    }
+
+    /* 4. Cylindrical main canister body (46 x 52 px) */
+    int by = cy + 11;
+    fill_rect(fb, stride, cx, by,      CAN_W, 40, body_col);
+    fill_rect(fb, stride, cx, by + 40, CAN_W,  1, CLUT_BLACK);
+    fill_rect(fb, stride, cx, by + 41, CAN_W, 11, band_col);
+    /* Cylindrical 3D shading: left highlight + right shadow */
+    fill_rect(fb, stride, cx,             by, 1, CAN_BODY_H, CLUT_BLACK);
+    fill_rect(fb, stride, cx + 2,         by, 1, CAN_BODY_H, CLUT_WHITE);
+    fill_rect(fb, stride, cx + CAN_W - 2, by, 2, CAN_BODY_H, CLUT_BLACK);
+
+    /* 5. Bottom crimped steel end-cap (48 x 5 px, 1 px overhang) */
+    int bot_y = by + CAN_BODY_H;
+    fill_rect(fb, stride, cx - 1, bot_y,     48, 5, CLUT_BLACK);
+    fill_rect(fb, stride, cx,     bot_y + 1, 46, 2, CLUT_BORDER_DIM);
+    fill_rect(fb, stride, cx + 3, bot_y + 1,  6, 2, CLUT_SILVER);
+
+    /* 6. Selection frame (encloses canister + film leader cleanly) + Kodak Gold pointer */
+    if (selected) {
+        draw_border(fb, stride, cx - 3, cy + 4, CAN_W + 11, CAN_BODY_H + 14, CLUT_WHITE);
+        int mid = cx + CAN_W / 2;
+        fill_rect(fb, stride, mid,     bot_y + 7, 1, 1, CLUT_KODAK_GOLD);
+        fill_rect(fb, stride, mid - 2, bot_y + 8, 5, 1, CLUT_KODAK_GOLD);
+        fill_rect(fb, stride, mid - 4, bot_y + 9, 9, 1, CLUT_KODAK_GOLD);
+    }
+
+    /* 7. Centered 5x7 micro-font labels inside the canister (max 6 chars = 35 px <= 40 px inner) */
+    if (!r) {
+        draw_text5x7_centered(fb, stride, cx + 3, CAN_W - 5, by + 10, "OFF", 6, fg_col);
+        draw_text5x7_centered(fb, stride, cx + 3, CAN_W - 5, by + 23, "STOCK", 6, CLUT_SILVER);
+    } else {
+        const char *l1 = r->label1;
+        const char *l2 = r->label2;
+        /* If line 2 is empty and line 1 has a space (e.g. "CLASSIC NEG"), wrap word 2 onto line 2 */
+        char line1_buf[7];
+        int i = 0;
+        if (l2[0] == 0) {
+            int sp = -1;
+            for (int k = 0; l1[k] && k < 15; k++) {
+                if (l1[k] == ' ') { sp = k; break; }
+            }
+            if (sp > 0 && l1[sp + 1] != 0) {
+                int n1 = (sp > 6) ? 6 : sp;
+                for (i = 0; i < n1; i++) line1_buf[i] = l1[i];
+                line1_buf[n1] = 0;
+                l1 = line1_buf;
+                l2 = r->label1 + sp + 1;
+            }
+        }
+        draw_text5x7_centered(fb, stride, cx + 3, CAN_W - 5, by + 10, l1, 6, fg_col);
+        if (l2[0] != 0) {
+            draw_text5x7_centered(fb, stride, cx + 3, CAN_W - 5, by + 23, l2, 6, fg_col);
+        }
+    }
+}
+
 static void draw_hook_to_fb(uint32_t buf_idx) {
     hook_state_t *st = HOOK_STATE;
     uint32_t stride = 0;
@@ -223,10 +410,12 @@ static void draw_hook_to_fb(uint32_t buf_idx) {
 
     fill_rect(fb, stride, 0, HOOK_Y, sw, HOOK_H, CLUT_DARK_BG);
     fill_rect(fb, stride, 0, HOOK_Y, sw, 2, CLUT_KODAK_GOLD);
+    fill_rect(fb, stride, 0, HOOK_Y + 25, sw, 1, CLUT_BORDER_DIM);
 
+    int title_max_x = sw - 82;
     if (st->selected_idx == 0u) {
-        draw_text18(fb, stride, 10, HOOK_Y + 6, "NO FILM", CLUT_KODAK_GOLD);
-        draw_text18(fb, stride, 108, HOOK_Y + 6, "STOCK COLOR", CLUT_WHITE);
+        int nx = draw_text18_clipped(fb, stride, 8, HOOK_Y + 4, title_max_x, "NO FILM", CLUT_KODAK_GOLD);
+        draw_text18_clipped(fb, stride, nx + 8, HOOK_Y + 4, title_max_x, "STOCK COLOR", CLUT_WHITE);
     } else {
         const gf1_look_rec_t *cur = colour_get_slot((int)st->selected_idx - 1);
         if (cur) {
@@ -235,17 +424,17 @@ static void draw_hook_to_fb(uint32_t buf_idx) {
             (void)hband; (void)hfg;
             uint8_t brand_col = (hb == CLUT_CHARCOAL || hb == CLUT_CINE_BLUE || hb == CLUT_STEEL)
                                 ? CLUT_KODAK_GOLD : hb;
-            draw_text18(fb, stride, 10, HOOK_Y + 6, cur->brand, brand_col);
-            draw_text18(fb, stride, 108, HOOK_Y + 6, cur->name, CLUT_WHITE);
+            int nx = draw_text18_clipped(fb, stride, 8, HOOK_Y + 4, title_max_x, cur->brand, brand_col);
+            draw_text18_clipped(fb, stride, nx + 8, HOOK_Y + 4, title_max_x, cur->name, CLUT_WHITE);
         }
     }
     char cnt[8];
     fmt_counter(cnt, (int)st->selected_idx, (int)st->valid_count);
-    draw_text18(fb, stride, sw - 64, HOOK_Y + 6, cnt, CLUT_SILVER);
+    draw_text18_clipped(fb, stride, sw - 76, HOOK_Y + 4, sw - 4, cnt, CLUT_SILVER);
 
     int total_w = VISIBLE_CANS * CAN_W + (VISIBLE_CANS - 1) * CAN_GAP;
-    int x0 = (sw - total_w) / 2;
-    int cy = HOOK_Y + 36;
+    int x0 = (sw - total_w) / 2 - 2;
+    int cy = HOOK_Y + 32;
 
     for (int i = -2; i <= 2; i++) {
         int item = (int)st->selected_idx + i;
@@ -254,34 +443,7 @@ static void draw_hook_to_fb(uint32_t buf_idx) {
 
         int cx = x0 + (i + 2) * (CAN_W + CAN_GAP);
         const gf1_look_rec_t *r = (item == 0) ? 0 : colour_get_slot(item - 1);
-        uint8_t body_col, band_col, fg_col;
-        get_canister_palette(r, &body_col, &band_col, &fg_col);
-
-        fill_rect(fb, stride, cx + 18, cy - 6, CAN_W - 36, 4, (i == 0) ? CLUT_WHITE : CLUT_SILVER);
-        fill_rect(fb, stride, cx + 2,  cy - 2, CAN_W - 4,  2, CLUT_BLACK);
-        fill_rect(fb, stride, cx,      cy,     CAN_W,      CAN_H, body_col);
-        fill_rect(fb, stride, cx,      cy + CAN_H - 7, CAN_W, 7, band_col);
-        fill_rect(fb, stride, cx,      cy + CAN_H - 2, CAN_W, 2, CLUT_BLACK);
-
-        if (i == 0) {
-            draw_border(fb, stride, cx - 2, cy - 2, CAN_W + 4, CAN_H + 4, CLUT_WHITE);
-        } else {
-            draw_border(fb, stride, cx, cy, CAN_W, CAN_H, CLUT_BLACK);
-        }
-
-        if (item == 0) {
-            draw_text18(fb, stride, cx + 8, cy + 5, "OFF", CLUT_WHITE);
-            draw_text18(fb, stride, cx + 8, cy + 23, "STD", CLUT_SILVER);
-        } else if (r) {
-            char short_lbl[6];
-            short_lbl[0] = 0;
-            for (int k = 0; k < 5 && r->label1[k]; k++) {
-                short_lbl[k] = r->label1[k];
-                short_lbl[k + 1] = 0;
-            }
-            draw_text18(fb, stride, cx + 4, cy + 5,  short_lbl, fg_col);
-            draw_text18(fb, stride, cx + 4, cy + 23, r->label2, fg_col);
-        }
+        draw_film_canister(fb, stride, cx, cy, (i == 0), r);
     }
 }
 
@@ -314,7 +476,7 @@ void osd_draw_error_banner(uint8_t err_code) {
     const char *msg = (err_code == 1) ? "GF1LOOKS.BIN NOT FOUND" :
                       (err_code == 3) ? "GF1LOOKS.BIN BAD CHECKSUM" :
                                         "GF1LOOKS.BIN DAMAGED";
-    fill_rect(fb, stride, 20, HOOK_Y + 24, sw - 40, 36, CLUT_RED_WARN);
-    draw_text18(fb, stride, 36, HOOK_Y + 32, msg, CLUT_WHITE);
+    fill_rect(fb, stride, 20, HOOK_Y + 36, sw - 40, 36, CLUT_RED_WARN);
+    draw_text18_clipped(fb, stride, 30, HOOK_Y + 44, sw - 26, msg, CLUT_WHITE);
     fw_osd_refresh();
 }

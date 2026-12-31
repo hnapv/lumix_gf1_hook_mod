@@ -72,13 +72,14 @@ void sdloader_on_qmenu_open(void) {
     st->hold_ticks   = 0;
     st->hook_checked = 0;
 
-    uint32_t ui_keys = *(volatile uint32_t *)GF1_UI_KEY_MASK;
-    if ((ui_keys & SDLOADER_QMENU_BIT) != 0u) {
-        st->hold_armed = 1;
-        fw_timer_start_ui(SDLOADER_TIMER_ID, SDLOADER_TICK_MS);
-    } else {
-        st->hold_armed = 0;
-    }
+    /* NOTE: At 0x4004BC20 (inside qmenu_open, invoked from key scan 0x40024EF0),
+     * GF1 has NOT yet copied the current key frame into GF1_UI_KEY_MASK (that
+     * copy happens immediately after at 0x40024F14). Always arm the 100ms poll
+     * timer here; on tick #1 (100ms later) GF1_UI_KEY_MASK is live, so a short
+     * Q.MENU tap immediately cancels with zero side effects while a 1.0s hold
+     * opens Film Hook automatically. */
+    st->hold_armed = 1;
+    fw_timer_start_ui(SDLOADER_TIMER_ID, SDLOADER_TICK_MS);
 }
 
 static int load_and_open_hook(void) {

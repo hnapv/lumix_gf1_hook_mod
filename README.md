@@ -2,7 +2,7 @@
 
 A lightweight, SD-resident **63-roll Film Simulation Hook** for the **Panasonic Lumix DMC-GF1** (Venus Engine HD, MN10300).
 
-Only a **771-byte SD-Loader** is written into an unused Flash code cave (`0x404F0000`). The Film Hook UI, 63 calibrated film colour recipes, and live ISP colour hook all run from your SD card (`GF1HOOK.BIN` + `GF1LOOKS.BIN`). Removing the files from your SD card instantly restores 100% stock camera behaviour.
+Only a **755-byte SD-Loader** is written into an unused Flash code cave (`0x404F0000`). The Film Hook UI, 63 calibrated film colour recipes, and live ISP colour hook all run from your SD card (`GF1HOOK.BIN` + `GF1LOOKS.BIN`). Removing the files from your SD card instantly restores 100% stock camera behaviour.
 
 ---
 
@@ -12,7 +12,7 @@ Only a **771-byte SD-Loader** is written into an unused Flash code cave (`0x404F
 - **Live View + JPEG Output**: Live View updates immediately as you browse rolls, and half-shutter / capture commits the selected recipe directly to the GF1 ISP hardware.
 - **Zero-Tear Canister Bar UI**: Crisp hardware-palette film canister overlay rendered strictly to the inactive OSD back-buffer.
 - **100% Stock Short-Press Q.MENU**: Short-pressing `Q.MENU` opens Panasonic's original Quick Menu as usual; holding `Q.MENU` for **1.0 second** opens the Film Hook overlay.
-- **Safe SD-Resident Architecture**: Only **782 bytes** of Flash are patched (plus version header), leaving boot vectors, NOR updater, and factory calibration/EEPROM (`0x407F0000..0x407FFFFF`) completely untouched.
+- **Safe SD-Resident Architecture**: Only **766 bytes** of Flash are patched (plus version header), leaving boot vectors, NOR updater, and factory calibration/EEPROM (`0x407F0000..0x407FFFFF`) completely untouched.
 - **One-Command Python Builder**: Pure Python 3 standard library — no compiler, WSL, or external dependencies needed.
 
 ---
@@ -54,7 +54,7 @@ python build_firmware.py GF1__122.bin --jp --upd-ver 0x1004
 
 | File | Purpose |
 |---|---|
-| `GF1__123.bin` | Modded firmware containing the 771-byte Flash SD-Loader |
+| `GF1__123.bin` | Modded firmware containing the 755-byte Flash SD-Loader |
 | `GF1__124.bin` | Stock restore firmware (reverts Flash to 100% stock; preserves `--jp` languages if built with `--jp`) |
 | `GF1HOOK.BIN` | SD-resident Film Hook UI & ISP colour runtime |
 | `GF1LOOKS.BIN` | 63 calibrated GF1 film simulation recipes |

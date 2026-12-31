@@ -32,15 +32,15 @@ colour_hook_trampoline:
 
     mov     D0, (0x08, A2)               /* tone_curve (70B) */
     add     72, D0
-    mov     D0, (0x14, A2)               /* matrix1_warm */
-    mov     D0, (0x1C, A2)               /* matrix2_warm */
+    mov     D0, (0x14, A2)               /* matrix1_day  (GF1 Standard Day @ 0x407FA240) */
+    mov     D0, (0x1C, A2)               /* matrix2_day  */
     add     16, D0
-    mov     D0, (0x18, A2)               /* matrix1_day */
-    mov     D0, (0x20, A2)               /* matrix2_day */
+    mov     D0, (0x18, A2)               /* matrix1_warm (GF1 Standard Warm @ 0x407FA250) */
+    mov     D0, (0x20, A2)               /* matrix2_warm */
     add     16, D0
-    mov     D0, (0x24, A2)               /* hue_warm (12-sector) */
+    mov     D0, (0x24, A2)               /* hue_day  (12B chroma A + 12B hue B) */
     add     24, D0
-    mov     D0, (0x28, A2)               /* hue_day  (12-sector) */
+    mov     D0, (0x28, A2)               /* hue_warm (12B chroma A + 12B hue B) */
     /* Neutralize non-Standard Film Mode saturation & extra_c1/c2 tables */
     mov     2, D0
     movbu   D0, (0x04, A2)

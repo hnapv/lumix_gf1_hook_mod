@@ -16,7 +16,7 @@ Quick Start:
     python build_firmware.py GF1__122.bin --jp --upd-ver 0x1004
 
 Outputs (default: ./out/):
-  GF1__123.bin   - Modded firmware with tiny Flash SD-Loader (771 bytes in free code cave)
+  GF1__123.bin   - Modded firmware with tiny Flash SD-Loader (755 bytes in free code cave)
   GF1__124.bin   - Stock restore firmware (100% stock Flash; includes --jp languages if enabled)
   GF1HOOK.BIN    - SD-resident Film Hook UI + ISP colour hook runtime (copy to SD root)
   GF1LOOKS.BIN   - 63 calibrated film recipes (copy to SD root)
@@ -69,9 +69,10 @@ JP_LANG_PATCHES = [
     (0x0396B4, bytes.fromhex("c9 1e"), bytes.fromhex("ca 1e")),
 ]
 
-# Stock GF1 v1.22 Standard Hue offsets (read from user's own GF1__122.bin)
-GF1_STD_HUE_W_OFF = 0x7FA340  # 24 bytes
-GF1_STD_HUE_D_OFF = 0x7FA360  # 24 bytes
+# Stock GF1 v1.22 Standard Matrix & Hue offsets (read from user's own GF1__122.bin)
+GF1_STD_MAT_OFF   = 0x7FA240  # 32 bytes (16B Standard Day @ 7FA240 + 16B Standard Warm @ 7FA250)
+GF1_STD_HUE_D_OFF = 0x7FA340  # 24 bytes (Standard Day)
+GF1_STD_HUE_W_OFF = 0x7FA360  # 24 bytes (Standard Warm)
 GF1_LOOKS_MAGIC = 0x4B314647  # "GF1K"
 GF1_LOOKS_REC_SIZE = 256
 
@@ -182,13 +183,18 @@ def build_looks_bin(looks_tpl: dict, stock_img: bytes) -> bytes:
     body = bytearray(unb64z(looks_tpl["body_b64z"]))
     assert len(body) == count * rec_size
 
+    std_mat = stock_img[GF1_STD_MAT_OFF:GF1_STD_MAT_OFF + 32]
     std_hue = (
-        stock_img[GF1_STD_HUE_W_OFF:GF1_STD_HUE_W_OFF + 24]
-        + stock_img[GF1_STD_HUE_D_OFF:GF1_STD_HUE_D_OFF + 24]
+        stock_img[GF1_STD_HUE_D_OFF:GF1_STD_HUE_D_OFF + 24]
+        + stock_img[GF1_STD_HUE_W_OFF:GF1_STD_HUE_W_OFF + 24]
     )
-    assert len(std_hue) == 48
+    assert len(std_mat) == 32 and len(std_hue) == 48
 
-    for idx in looks_tpl["std_hue_indices"]:
+    for idx in looks_tpl.get("std_mat_indices", []):
+        off = idx * rec_size + 0x88
+        body[off:off + 32] = std_mat
+
+    for idx in looks_tpl.get("std_hue_indices", []):
         off = idx * rec_size + 0xA8
         body[off:off + 48] = std_hue
 

@@ -35,9 +35,9 @@ GF1_LOOKS_REC_SIZE = 256
 
 # Stock GF1 v1.22 factory colour table offsets (inside 8 MiB image)
 GF1_STD_TONE_OFF  = 0x7FA08C  # 72 bytes (14 exp + 28 u16 deltas + 2 pad)
-GF1_STD_MAT_OFF   = 0x7FA250  # 32 bytes (8 s16 warm + 8 s16 day)
-GF1_STD_HUE_W_OFF = 0x7FA340  # 24 bytes
-GF1_STD_HUE_D_OFF = 0x7FA360  # 24 bytes
+GF1_STD_MAT_OFF   = 0x7FA240  # 32 bytes (16B Standard Day @ 7FA240 + 16B Standard Warm @ 7FA250)
+GF1_STD_HUE_D_OFF = 0x7FA340  # 24 bytes (Standard Day)
+GF1_STD_HUE_W_OFF = 0x7FA360  # 24 bytes (Standard Warm)
 
 
 def b64z(data: bytes) -> str:
@@ -70,8 +70,8 @@ def main():
 
     std_tone = gf1_img[GF1_STD_TONE_OFF:GF1_STD_TONE_OFF + 72]
     std_mat  = gf1_img[GF1_STD_MAT_OFF:GF1_STD_MAT_OFF + 32]
-    std_hue  = (gf1_img[GF1_STD_HUE_W_OFF:GF1_STD_HUE_W_OFF + 24] +
-                gf1_img[GF1_STD_HUE_D_OFF:GF1_STD_HUE_D_OFF + 24])
+    std_hue  = (gf1_img[GF1_STD_HUE_D_OFF:GF1_STD_HUE_D_OFF + 24] +
+                gf1_img[GF1_STD_HUE_W_OFF:GF1_STD_HUE_W_OFF + 24])
     assert len(std_hue) == 48
 
     # 3. Read & verify input GF1LOOKS.BIN, apply optional brand renames, scrub stock hue
@@ -89,6 +89,7 @@ def main():
         brand_map[old_b.strip().lower()] = new_b.strip()
 
     renamed_brands = []
+    std_mat_indices = []
     std_hue_indices = []
 
     final_body = bytearray(body)
@@ -116,11 +117,14 @@ def main():
         rec_mat  = bytes(scrubbed_body[off + 0x88:off + 0xA8])
         rec_hue  = bytes(scrubbed_body[off + 0xA8:off + 0xD8])
         assert rec_tone != std_tone, f"record #{i} matches verbatim GF1 stock tone curve!"
-        assert rec_mat  != std_mat,  f"record #{i} matches verbatim GF1 stock colour matrix!"
+        if rec_mat == std_mat:
+            scrubbed_body[off + 0x88:off + 0xA8] = b"\x00" * 32
+            std_mat_indices.append(i)
         if rec_hue == std_hue:
             scrubbed_body[off + 0xA8:off + 0xD8] = b"\x00" * 48
             std_hue_indices.append(i)
 
+    assert std_mat not in scrubbed_body
     assert std_hue not in scrubbed_body
 
     payload = {
@@ -146,6 +150,7 @@ def main():
             "filename": "GF1LOOKS.BIN",
             "count": count,
             "rec_size": GF1_LOOKS_REC_SIZE,
+            "std_mat_indices": std_mat_indices,
             "std_hue_indices": std_hue_indices,
             "expected_final_crc32": f"{final_crc:08x}",
             "expected_final_fnv1a": f"{final_fnv:08x}",
