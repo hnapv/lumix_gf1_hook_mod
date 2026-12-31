@@ -1,0 +1,32 @@
+# Menu-fix SD payload, no Flash builder or loader target.
+AM33_ROOT ?= $(HOME)/.local/am33
+CROSS ?= $(AM33_ROOT)/gcc-7.3.0-nolibc/am33_2.0-linux/bin/am33_2.0-linux-
+export LD_LIBRARY_PATH := $(AM33_ROOT)/lib:$(LD_LIBRARY_PATH)
+CC := $(CROSS)gcc
+OBJCOPY := $(CROSS)objcopy
+SIZE := $(CROSS)size
+CFLAGS := -Os -mno-am33 -Wall -Wextra -ffreestanding -fno-builtin -fno-pie \
+          -fno-stack-protector -fomit-frame-pointer -ffunction-sections -fdata-sections -Isrc
+ASFLAGS := -mno-am33 -Isrc
+LDFLAGS := -nostdlib -Wl,--gc-sections -T src/gf1_hook.ld -Lsrc
+BUILD := build
+OBJS := $(BUILD)/hook_trampolines.o $(BUILD)/gf1_abi.o $(BUILD)/colour.o $(BUILD)/osd.o $(BUILD)/hook_ui.o
+VPATH := src/hook src/platform src/colour
+.PHONY: all clean
+all: $(BUILD)/GF1HOOK.BIN
+$(BUILD):
+	mkdir -p $(BUILD)
+$(BUILD)/%.o: %.c | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD)/%.o: %.S | $(BUILD)
+	$(CC) $(ASFLAGS) -c $< -o $@
+$(BUILD)/gf1_hook.elf: $(OBJS) src/gf1_hook.ld src/platform_syms.ld
+	$(CC) $(LDFLAGS) $(OBJS) -o $@
+	$(SIZE) $@
+$(BUILD)/GF1HOOK.BIN: $(BUILD)/gf1_hook.elf
+	$(OBJCOPY) -O binary $< $(BUILD)/gf1_hook_raw.bin
+	python3 tools/verify_elf.py $< $(BUILD)/gf1_hook_raw.bin
+	python3 tools/pack_hook.py $(BUILD)/gf1_hook_raw.bin $@
+	python3 tools/pack_hook.py --verify $@
+clean:
+	rm -rf $(BUILD)
