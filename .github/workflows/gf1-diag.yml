@@ -1,0 +1,54 @@
+name: GF1 diagnostic-only SD runtime
+on:
+  push:
+    branches: [auto-exposure-preview]
+    paths:
+      - 'extensions/auto_exposure_preview/**'
+      - '.github/workflows/gf1-diag.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Host tests
+        run: make -C extensions/auto_exposure_preview test
+      - name: Prepare isolated diagnostic SD source
+        run: |
+          python3 extensions/auto_exposure_preview/tools/prepare_diag.py --upstream "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/gf1diag"
+      - name: Obtain upstream-required AM33 GCC 7.3.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/am33"
+          curl --fail --location --retry 3 --proto '=https' --tlsv1.2 'https://www.kernel.org/pub/tools/crosstool/files/bin/x86_64/7.3.0/x86_64-gcc-7.3.0-nolibc_am33_2.0-linux.tar.xz' -o "$RUNNER_TEMP/am33.tar.xz"
+          sha256sum "$RUNNER_TEMP/am33.tar.xz"
+          tar -xJf "$RUNNER_TEMP/am33.tar.xz" -C "$RUNNER_TEMP/am33" --no-same-owner
+          compiler=$(find "$RUNNER_TEMP/am33" -type f -name am33_2.0-linux-gcc -print -quit)
+          if [ -z "$compiler" ]; then compiler=$(find "$RUNNER_TEMP/am33" -name am33_2.0-linux-gcc -print -quit); fi
+          test -n "$compiler"
+          printf 'GF1_CROSS=%s\n' "${compiler%gcc}" >> "$GITHUB_ENV"
+          "$compiler" --version
+      - name: Cross-compile diagnostic-only runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -C "$RUNNER_TEMP/gf1diag" CROSS="$GF1_CROSS"
+          python3 "$RUNNER_TEMP/gf1diag/tools/pack_hook.py" --verify "$RUNNER_TEMP/gf1diag/build/GF1HOOK.DIAG.BIN"
+          mkdir -p "$RUNNER_TEMP/gf1review"
+          cp "$RUNNER_TEMP/gf1diag/build/GF1HOOK.DIAG.BIN" "$RUNNER_TEMP/gf1review/"
+          cp "$RUNNER_TEMP/gf1diag/build/gf1_hook.elf" "$RUNNER_TEMP/gf1review/"
+          cp extensions/auto_exposure_preview/docs/diagnostic-build.md "$RUNNER_TEMP/gf1review/"
+          (cd "$RUNNER_TEMP/gf1review" && sha256sum GF1HOOK.DIAG.BIN gf1_hook.elf > SHA256SUMS)
+      - name: Save diagnostic for developer review (not a release)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: GF1-DIAGNOSTIC-ONLY-NOT-AUTO-PREVIEW
+          path: ${{ runner.temp }}/gf1review/
+          retention-days: 7
+          if-no-files-found: error
