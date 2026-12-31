@@ -23,10 +23,15 @@ Only a **755-byte SD-Loader** is written into an unused Flash code cave (`0x404F
 
 ## Quick Start (One Command)
 
-### Prerequisites
-- **Python 3.8+**
-- Your own genuine stock Panasonic **`GF1__122.bin`** (Lumix DMC-GF1 Firmware v1.22, SHA-256 `c100997454c731a79c22995376ef893af01c5fd562bfc15527b4bda02681b9b3`).
-  *(Stock Panasonic firmware is copyrighted and is not distributed in this repository.)*
+### Step 0 — Download Stock Panasonic Firmware (`GF1__122.bin`)
+
+Stock Panasonic firmware is copyrighted and is **not** included in this repository or release ZIP. Download it directly from Panasonic's official support site:
+
+1. Open Panasonic's official **[DMC-GF1 Firmware Ver. 1.2 Download Page](https://av.jpn.support.panasonic.com/support/global/cs/dsc/download/fts/dl/gf1.html)** *(or browse the [LUMIX Micro Four Thirds Firmware Hub](https://av.jpn.support.panasonic.com/support/global/cs/dsc/download/fts/index.html) → **DMC-GF1**)*.
+2. Scroll down, accept the license agreement, and download the firmware archive (`GF1__122.zip` for macOS/Linux or `GF1__122.exe` for Windows).
+3. Extract **`GF1__122.bin`** and place it in the **same folder as `build_firmware.py`** *(you can also pass `GF1__122.zip` directly to `build_firmware.py`)*.
+   - Expected SHA-256 of `GF1__122.bin`: `c100997454c731a79c22995376ef893af01c5fd562bfc15527b4bda02681b9b3`
+   - Requires **Python 3.8+** (standard library only — no `pip install` needed).
 
 ### 1. International GF1 (Default)
 

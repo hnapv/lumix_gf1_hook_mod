@@ -28,6 +28,7 @@ import json
 import os
 import struct
 import sys
+import zipfile
 import zlib
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -225,7 +226,9 @@ def main():
     )
     ap.add_argument(
         "stock_fw",
-        help="Path to stock Panasonic Lumix GF1 v1.22 firmware (GF1__122.bin)",
+        nargs="?",
+        default="GF1__122.bin",
+        help="Path to stock Panasonic GF1 v1.22 firmware (GF1__122.bin or Panasonic's GF1__122.zip; default: ./GF1__122.bin)",
     )
     ap.add_argument(
         "--jp",
@@ -267,8 +270,24 @@ def main():
     restore_upd_ver = args.upd_ver + 1
 
     if not os.path.isfile(args.stock_fw):
-        raise SystemExit(f"ERROR: stock firmware not found: {args.stock_fw}")
-    raw_stock = open(args.stock_fw, "rb").read()
+        raise SystemExit(
+            f"ERROR: stock firmware not found: {args.stock_fw}\n\n"
+            "Panasonic's stock firmware is copyrighted and is not bundled with this tool.\n"
+            "Please download DMC-GF1 Firmware Ver. 1.2 (GF1__122.bin) from Panasonic's official site:\n"
+            "  https://av.jpn.support.panasonic.com/support/global/cs/dsc/download/fts/dl/gf1.html\n"
+            "  (or https://av.jpn.support.panasonic.com/support/global/cs/dsc/download/fts/index.html -> DMC-GF1)\n\n"
+            "Then extract GF1__122.bin into this folder (next to build_firmware.py) and re-run:\n"
+            "  International GF1 : python build_firmware.py GF1__122.bin\n"
+            "  Japanese (JDM) GF1: python build_firmware.py GF1__122.bin --jp"
+        )
+    if args.stock_fw.lower().endswith(".zip"):
+        with zipfile.ZipFile(args.stock_fw, "r") as zf:
+            bins = [n for n in zf.namelist() if n.lower().endswith("gf1__122.bin")]
+            if not bins:
+                raise SystemExit(f"ERROR: no GF1__122.bin found inside {args.stock_fw}")
+            raw_stock = zf.read(bins[0])
+    else:
+        raw_stock = open(args.stock_fw, "rb").read()
     stock_sha = hashlib.sha256(raw_stock).hexdigest()
     if stock_sha != STOCK_SHA256:
         raise SystemExit(

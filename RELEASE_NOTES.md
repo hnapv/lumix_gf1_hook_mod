@@ -16,9 +16,13 @@ A lightweight, SD-resident **63-roll Film Simulation Hook** for the **Panasonic 
 
 ## Quick Start Guide
 
-### Requirements
-1. **Python 3.8+**
-2. Your own genuine stock **`GF1__122.bin`** (Lumix DMC-GF1 Firmware v1.22, SHA-256 `c100997454c731a79c22995376ef893af01c5fd562bfc15527b4bda02681b9b3`)
+### Step 0 — Get Official Stock Firmware (`GF1__122.bin`)
+1. Install **Python 3.8+** (no extra packages needed).
+2. Download the official **DMC-GF1 Firmware Ver. 1.2** directly from Panasonic:
+   - Direct page: **[Panasonic DMC-GF1 Firmware Download](https://av.jpn.support.panasonic.com/support/global/cs/dsc/download/fts/dl/gf1.html)**
+   - Firmware index: **[Panasonic LUMIX MFT Support Hub](https://av.jpn.support.panasonic.com/support/global/cs/dsc/download/fts/index.html)** → select **DMC-GF1**
+3. Extract **`GF1__122.bin`** (from Panasonic's `.exe` on Windows or `.zip` on macOS/Linux) and copy **`GF1__122.bin`** into the unzipped `lumix_gf1_hook_mod` folder next to `build_firmware.py` *(you can also pass `GF1__122.zip` directly)*.
+   - Verified SHA-256: `c100997454c731a79c22995376ef893af01c5fd562bfc15527b4bda02681b9b3`
 
 ### Step 1 — Build Firmware & SD Files
 
