@@ -1,0 +1,26 @@
+/* platform_syms.ld - Verified DMC-GF1 v1.22 firmware & RAM-overlay symbols. */
+PROVIDE(gf1_set_ui_mode_u16     = 0x40020AF9);
+PROVIDE(gf1_get_ui_mode_u16     = 0x40020AF0);
+PROVIDE(gf1_set_flag_redraw     = 0x40020DBB);
+PROVIDE(gf1_ui_event_dispatch   = 0x40022123);
+PROVIDE(gf1_ui_state_dispatch   = 0x4002223E);
+PROVIDE(gf1_set_ui_state        = 0x4002229D);
+PROVIDE(gf1_get_app_mode        = 0x400222B4);
+PROVIDE(gf1_qmenu_close_restore = 0x4003F884);
+PROVIDE(gf1_lv_handler_orig     = 0x4003F960);
+PROVIDE(gf1_qmenu_open          = 0x4004BAF9);
+PROVIDE(gf1_qmenu_handler_orig  = 0x4004BCDF);
+PROVIDE(gf1_osd_refresh         = 0x40019213);
+PROVIDE(gf1_cache_sync_hw       = 0x4010E403);
+PROVIDE(gf1_timer_cancel        = 0x4001C7EB);
+PROVIDE(gf1_timer_start         = 0x4001C800);
+PROVIDE(gf1_timer_expired       = 0x4001C84E);
+PROVIDE(gf1_ui_timer_cb         = 0x40022EE0);
+PROVIDE(gf1_file_read_sd        = 0x401600F8);
+PROVIDE(gf1_osd_get_width       = 0x4007DAEC);
+PROVIDE(gf1_osd_get_height      = 0x4007DAF5);
+PROVIDE(gf1_osd_get_fb          = 0x7BC4723F);
+PROVIDE(gf1_osd_fill_rect       = 0x7BC47D51);
+PROVIDE(gf1_osd_get_stride      = 0x7BC48A75);
+PROVIDE(gf1_colour_postproc     = 0x7BC87256);
+PROVIDE(gf1_colour_resume       = 0x7BC8628E);

@@ -1,0 +1,10 @@
+# Generated firmware & build artifacts (never commit Panasonic stock firmware!)
+build/
+out/
+*.bin
+*.BIN
+*.AHX
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

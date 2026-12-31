@@ -1,8 +1,8 @@
-# Lumix DMC-GF1 Film Shelf
+# Lumix DMC-GF1 Film Hook Mod
 
-A lightweight, SD-resident **63-roll Film Simulation Shelf** for the **Panasonic Lumix DMC-GF1** (Venus Engine HD, MN10300).
+A lightweight, SD-resident **63-roll Film Simulation Hook** for the **Panasonic Lumix DMC-GF1** (Venus Engine HD, MN10300).
 
-Only a **772-byte SD-Loader** is written into an unused Flash code cave (`0x404F0000`). The Film Shelf UI, 63 calibrated film colour recipes, and live ISP colour hook all run from your SD card (`GF1SHELF.BIN` + `GF1LOOKS.BIN`). Removing the files from your SD card instantly restores 100% stock camera behaviour.
+Only a **771-byte SD-Loader** is written into an unused Flash code cave (`0x404F0000`). The Film Hook UI, 63 calibrated film colour recipes, and live ISP colour hook all run from your SD card (`GF1HOOK.BIN` + `GF1LOOKS.BIN`). Removing the files from your SD card instantly restores 100% stock camera behaviour.
 
 ---
 
@@ -10,9 +10,9 @@ Only a **772-byte SD-Loader** is written into an unused Flash code cave (`0x404F
 
 - **63 Film Simulation Recipes** calibrated for the GF1 sensor tone curve, daylight colour matrix, and 12-sector hue table (colour negative, slide, cinema, and monochrome stocks).
 - **Live View + JPEG Output**: Live View updates immediately as you browse rolls, and half-shutter / capture commits the selected recipe directly to the GF1 ISP hardware.
-- **Zero-Tear Canister Shelf UI**: Crisp hardware-palette canister overlay rendered strictly to the inactive OSD back-buffer.
-- **100% Stock Short-Press Q.MENU**: Short-pressing `Q.MENU` opens Panasonic's original Quick Menu as usual; holding `Q.MENU` for **1.0 second** opens the Film Shelf.
-- **Safe SD-Resident Architecture**: Only **783 bytes** of Flash are patched (plus version header), leaving boot vectors, NOR updater, and factory calibration/EEPROM (`0x407F0000..0x407FFFFF`) completely untouched.
+- **Zero-Tear Canister Bar UI**: Crisp hardware-palette film canister overlay rendered strictly to the inactive OSD back-buffer.
+- **100% Stock Short-Press Q.MENU**: Short-pressing `Q.MENU` opens Panasonic's original Quick Menu as usual; holding `Q.MENU` for **1.0 second** opens the Film Hook overlay.
+- **Safe SD-Resident Architecture**: Only **782 bytes** of Flash are patched (plus version header), leaving boot vectors, NOR updater, and factory calibration/EEPROM (`0x407F0000..0x407FFFFF`) completely untouched.
 - **One-Command Python Builder**: Pure Python 3 standard library — no compiler, WSL, or external dependencies needed.
 
 ---
@@ -54,9 +54,9 @@ python build_firmware.py GF1__122.bin --jp --upd-ver 0x1004
 
 | File | Purpose |
 |---|---|
-| `GF1__123.bin` | Modded firmware containing the 772-byte Flash SD-Loader |
+| `GF1__123.bin` | Modded firmware containing the 771-byte Flash SD-Loader |
 | `GF1__124.bin` | Stock restore firmware (reverts Flash to 100% stock; preserves `--jp` languages if built with `--jp`) |
-| `GF1SHELF.BIN` | SD-resident Film Shelf UI & ISP colour runtime |
+| `GF1HOOK.BIN` | SD-resident Film Hook UI & ISP colour runtime |
 | `GF1LOOKS.BIN` | 63 calibrated GF1 film simulation recipes |
 
 ---
@@ -68,7 +68,7 @@ python build_firmware.py GF1__122.bin --jp --upd-ver 0x1004
 3. Insert the card into the GF1, turn the camera ON, and press **Playback (▶)**.
 4. Select **Yes** when prompted to update firmware and wait until the camera restarts cleanly (~30–60 seconds). Do **not** power off during flashing.
 5. Delete `GF1__123.bin` from the SD card (keep `out/GF1__124.bin` backed up on your computer in case you ever want to uninstall).
-6. Copy `out/GF1SHELF.BIN` and `out/GF1LOOKS.BIN` to the root directory of your SD card.
+6. Copy `out/GF1HOOK.BIN` and `out/GF1LOOKS.BIN` to the root directory of your SD card.
 
 ---
 
@@ -77,18 +77,18 @@ python build_firmware.py GF1__122.bin --jp --upd-ver 0x1004
 | Action | Result |
 |---|---|
 | Short-press **Q.MENU** | Stock Panasonic Quick Menu (unchanged) |
-| Hold **Q.MENU** (~1.0 s) | Open the **Film Shelf** overlay |
-| **◀ / ▶** (in Shelf) | Browse Stock + 63 film rolls with instant Live View preview |
-| **MENU/SET** or **Half-Shutter** | Commit selected film roll and close Shelf (ready to shoot) |
-| **DISP.** or **Q.MENU** (in Shelf) | Close Shelf and keep current selection |
+| Hold **Q.MENU** (~1.0 s) | Open the **Film Hook** overlay |
+| **◀ / ▶** (in Hook UI) | Browse Stock + 63 film rolls with instant Live View preview |
+| **MENU/SET** or **Half-Shutter** | Commit selected film roll and close overlay (ready to shoot) |
+| **DISP.** or **Q.MENU** (in Hook UI) | Close overlay and keep previous selection |
 
-> **Tip:** Select slot **0 (`STOCK`)** in the shelf to return to Panasonic's unmodified factory colour profile at any time.
+> **Tip:** Select slot **0 (`NO FILM`)** in the overlay to return to Panasonic's unmodified factory colour profile at any time.
 
 ---
 
 ## Uninstalling / Restoring Stock Firmware
 
-- **Temporary disable:** Simply delete or rename `GF1SHELF.BIN` on your SD card. Without it, the loader immediately falls through to stock Q.MENU.
+- **Temporary disable:** Simply delete or rename `GF1HOOK.BIN` on your SD card. Without it, the loader immediately falls through to stock Q.MENU.
 - **Full Flash restore:** Copy `out/GF1__124.bin` to the root of your SD card, press **Playback (▶)**, and confirm the update to restore 100% stock Panasonic Flash code.
 
 ---
@@ -97,13 +97,13 @@ python build_firmware.py GF1__122.bin --jp --upd-ver 0x1004
 
 End users do **not** need to compile anything — `build_firmware.py` uses prebuilt open-source MN10300 binaries stored in `data/payload.json` (which contains zero Panasonic firmware bytes).
 
-To rebuild `gf1_sdloader.bin` and `GF1SHELF.BIN` from C/ASM source (`src/`), install the `am33_2.0-linux-gcc` (GCC 7.3.0 MN10300) cross-compiler and run:
+To rebuild `gf1_sdloader.bin` and `GF1HOOK.BIN` from C/ASM source (`src/`), install the `am33_2.0-linux-gcc` (GCC 7.3.0 MN10300) cross-compiler and run:
 
 ```bash
 make clean all
 python3 tools/build_payload.py \
   --sdloader build/gf1_sdloader.bin \
-  --shelf    build/GF1SHELF.BIN \
+  --hook     build/GF1HOOK.BIN \
   --looks    path/to/GF1LOOKS.BIN \
   --gf1      path/to/GF1__122.bin \
   --out      data/payload.json
@@ -113,7 +113,7 @@ python3 tools/build_payload.py \
 
 ## Acknowledgements
 
-Special thanks to the **[NOVA](https://github.com/frxncyyy/nova)** project for pioneering the Lumix Film Shelf concept, SD-resident architecture, and film simulation inspiration.
+Special thanks to the **[NOVA](https://github.com/frxncyyy/nova)** project for pioneering the Lumix SD-resident film simulation hook architecture and colour recipe inspiration.
 
 ---
 
