@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "ap_controller.h"
+#include "gf1_v122_preview_map.h"
 
 typedef bool (*gf1_probe_read)(void *opaque, uint32_t addr, uint8_t *out, size_t n);
 
@@ -17,6 +18,9 @@ typedef struct {
     uint8_t shooting_mode, submode, movie_flag;
     uint8_t preview_submode, preview_indicator, preview_cmd_active;
     uint16_t preview_flags;
+    uint32_t feedback_valid_raw;
+    uint16_t feedback[GF1_AP_FB_FIELD_COUNT];
+    uint8_t m_assist_raw;
     ap_exposure exposure;
 } gf1_probe_snapshot;
 

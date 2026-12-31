@@ -3,6 +3,8 @@ import sys, struct, unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from inspect_stock import decode_frame, inspect_image, SIZE, FLASH_PTR0, WORDS, call_target, inspect_preview, FLASH_BASE, inspect_exposure, DIAL_ENTRIES, DIAL_TABLE, EXPOSURE_CALLS, FIELD_ANCHORS, inspect_isp, ISP_FLASH_CALLS, ISP_DISPATCH, ISP_OVERLAY_ANCHORS
 
+from inspect_stock import inspect_smooth_feedback, SMOOTH_FLASH_CALLS, SMOOTH_OVERLAY_CALLS, SMOOTH_FLASH_ANCHORS, SMOOTH_OVERLAY_ANCHORS
+
 def frame_test(data):
     sums = [0]*16
     out = bytearray()
@@ -92,4 +94,20 @@ class TestInspection(unittest.TestCase):
         self.assertEqual(inspect_isp(image)["mailbox"],28)
         image[0x510000+0x4F2A0]^=1
         with self.assertRaises(ValueError): inspect_isp(image)
+    def test_smooth_feedback(self):
+        image=bytearray(SIZE)
+        for base,offset,calls,anchors in (
+            (FLASH_BASE,0,SMOOTH_FLASH_CALLS,SMOOTH_FLASH_ANCHORS),
+            (0x7BC00000,0x510000,SMOOTH_OVERLAY_CALLS,SMOOTH_OVERLAY_ANCHORS)):
+            for pc,dest in calls.items():
+                off=offset+pc-base
+                image[off]=0xDD
+                struct.pack_into("<i",image,off+1,dest-pc)
+            for pc,anchor in anchors.items():
+                struct.pack_into("<HI",image,offset+pc-base,*anchor)
+        self.assertEqual(inspect_smooth_feedback(image)["byte_count"],32)
+        for off in [0x1D437,0x1D3D2,0x510000+0x4697C,0x510000+0x46A98]:
+            image[off]^=1
+            with self.assertRaises(ValueError): inspect_smooth_feedback(image)
+            image[off]^=1
 if __name__=="__main__": unittest.main()

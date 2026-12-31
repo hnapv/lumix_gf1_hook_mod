@@ -1,10 +1,13 @@
-# GF1 Film Hook – Auto Exposure Preview (v1.1.0-dev.3)
+# GF1 Film Hook – Auto Exposure Preview (v1.1.0-dev.4)
 **Research preview / source only. This is NOT installable firmware.**
 
 An independent module for a future derivative of
 [huubinh-git/lumix_gf1_hook_mod](https://github.com/huubinh-git/lumix_gf1_hook_mod).
 The original project's 63 film recipes, Japanese language patch, restoration
 builder and flash loader are not changed by this research package.
+
+## Smooth Live View direction
+**Priority: preserve normal Live View frame cadence.** The new exposure core calculates a display-only gain from selected versus actual live exposure, without enabling native shutter-speed effect. No display-only GF1 backend has been verified yet. See [smooth preview design and feedback research](docs/smooth-preview.md).
 
 ## Intended behavior
 - Auto exposure simulation in still-photo M mode; changes to ISO, Tv, Av update
@@ -17,6 +20,7 @@ builder and flash loader are not changed by this research package.
   activation is a separate, higher-risk firmware task.
 
 ## Included
+- `src/smooth/smooth_exposure.{c,h}` – independent fixed-point display-gain planning and reference LUT, not linked into the camera diagnostic.
 - `src/exposure/ap_controller.{c,h}` – portable policy with fail-closed adapter
   gating, transition handling, updates, and rollback/error reporting.
 - `src/exposure/gf1_preview_probe.{c,h}` – read-only snapshot interface,
@@ -52,15 +56,15 @@ checks the Live View and Q.MENU handler pointers, physical key dispatch and six 
 anchors. No firmware image is bundled.
 
 ## Status
-The portable controller, read-only probe, diagnostic formatter and thirteen
-Python tests pass on a host PC. The full exact-stock verifier passes. The
+The portable controller, read-only probe, diagnostic formatter and fourteen
+Python tests pass on a host PC. The full exact-stock verifier passes, including 18 new image-task-to-UI feedback anchors. The diagnostic now displays six raw lines for hardware correlation. The smooth core passes 2,049 EV cases on PC. The
 native message path is traced into the image-processing mailbox and requested /
 applied state candidates. Source integration into audited upstream v1.0.0
 passes host C syntax checks. The local research host has no AM33 compiler. GitHub Actions now builds the
 separate diagnostic-only payload using AM33 GCC 7.3.0; **no in-camera test
 is claimed**.
 
-[Successful diagnostic build, 2026-12-31](https://github.com/hnapv/lumix_gf1_hook_mod/actions/runs/52903145840)
+[Previous dev.3 diagnostic build, 2026-12-31](https://github.com/hnapv/lumix_gf1_hook_mod/actions/runs/52903145840)
 verified 7,306 bytes (7,274 payload bytes), entry 0x7BD96220, CRC-32 EF132E28,
 FNV-1a 3C86AC80 and SHA-256
 `c0b4c9f650a0eabd4221de807c25d217a28c81f766ac9b741993edc1227f3256`.

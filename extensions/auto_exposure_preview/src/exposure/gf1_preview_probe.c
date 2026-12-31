@@ -15,6 +15,11 @@ static bool read32(gf1_probe_read read, void *opaque, uint32_t addr, uint32_t *o
     *out=(uint32_t)b[0] | ((uint32_t)b[1]<<8) | ((uint32_t)b[2]<<16) | ((uint32_t)b[3]<<24);
     return true;
 }
+static const uint32_t feedback_addresses[GF1_AP_FB_FIELD_COUNT] = {
+    GF1_AP_FB_8E_ADDR, GF1_AP_FB_90_ADDR, GF1_AP_FB_92_ADDR,
+    GF1_AP_FB_94_ADDR, GF1_AP_FB_96_ADDR, GF1_AP_FB_9A_ADDR, GF1_AP_FB_A4_ADDR
+};
+
 static bool read_once(gf1_probe_read read, void *p, gf1_probe_snapshot *s) {
     uint8_t iso;
     if (!read32(read,p,GF1_AP_UI_STATE_ADDR,&s->state) ||
@@ -34,10 +39,18 @@ static bool read_once(gf1_probe_read read, void *p, gf1_probe_snapshot *s) {
         !read(p, GF1_AP_PREVIEW_CMD_ACTIVE_ADDR, &s->preview_cmd_active, 1))
         return false;
     s->exposure.iso_code=iso;
+    if (!read32(read,p,GF1_AP_FB_VALID_RAW_ADDR,&s->feedback_valid_raw) ||
+        !read(p,GF1_AP_M_ASSIST_RAW_ADDR,&s->m_assist_raw,1)) return false;
+    for (unsigned i=0;i<GF1_AP_FB_FIELD_COUNT;++i)
+        if (!read16(read,p,feedback_addresses[i],&s->feedback[i])) return false;
     return true;
 }
 
 static bool equal(const gf1_probe_snapshot *a,const gf1_probe_snapshot *b) {
+    if (a->feedback_valid_raw!=b->feedback_valid_raw || a->m_assist_raw!=b->m_assist_raw)
+        return false;
+    for (unsigned i=0;i<GF1_AP_FB_FIELD_COUNT;++i)
+        if (a->feedback[i]!=b->feedback[i]) return false;
     return a->state==b->state && a->app_mode==b->app_mode &&
       a->isp_requested==b->isp_requested && a->isp_applied==b->isp_applied &&
       a->isp_pipeline==b->isp_pipeline && a->shooting_mode==b->shooting_mode &&
@@ -65,6 +78,9 @@ bool gf1_probe_capture(gf1_probe_read read, void *p, gf1_probe_snapshot *out) {
     out->exposure.iso_code=b.exposure.iso_code;
     out->exposure.shutter_code=b.exposure.shutter_code;
     out->exposure.aperture_code=b.exposure.aperture_code;
+    out->feedback_valid_raw=b.feedback_valid_raw;
+    out->m_assist_raw=b.m_assist_raw;
+    for (unsigned i=0;i<GF1_AP_FB_FIELD_COUNT;++i) out->feedback[i]=b.feedback[i];
     return true;
 }
 

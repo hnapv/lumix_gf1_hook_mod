@@ -6,8 +6,9 @@ typedef struct {
     uint8_t mode, movie, iso, submode, preview;
     uint32_t state, app, isp_req, isp_applied, isp_pipeline;
     uint16_t av,tv,flags;
+    uint16_t fb[GF1_AP_FB_FIELD_COUNT];
     unsigned count;
-    bool torn, fail;
+    bool torn, fb_torn, fail;
 } memory;
 static bool read_mem(void *p,uint32_t addr,uint8_t *out,size_t n){
     memory *m=p;
@@ -23,13 +24,22 @@ static bool read_mem(void *p,uint32_t addr,uint8_t *out,size_t n){
     case GF1_AP_SHOOTING_MODE_CANDIDATE: value=m->mode;break;
     case GF1_AP_SHOOTING_SUBMODE_ADDR: value=0;break;
     case GF1_AP_MOVIE_FLAG_CANDIDATE: value=m->movie;break;
-    case GF1_AP_ISO_CODE_CANDIDATE: value=m->iso+(m->torn && m->count>15);break;
+    case GF1_AP_ISO_CODE_CANDIDATE: value=m->iso+(m->torn && m->count>24);break;
     case GF1_AP_AV_CODE_ADDR: value=m->av;break;
     case GF1_AP_TV_CODE_ADDR: value=m->tv;break;
     case GF1_AP_PREVIEW_FLAGS_ADDR: value=m->flags;break;
     case GF1_AP_PREVIEW_TV_MODE_ADDR: value=m->submode;break;
     case GF1_AP_PREVIEW_INDICATOR_ADDR: value=m->preview;break;
     case GF1_AP_PREVIEW_CMD_ACTIVE_ADDR: value=(m->preview!=0);break;
+    case GF1_AP_FB_VALID_RAW_ADDR: value=1;break;
+    case GF1_AP_M_ASSIST_RAW_ADDR: value=1;break;
+    case GF1_AP_FB_8E_ADDR: value=m->fb[0];break;
+    case GF1_AP_FB_90_ADDR: value=m->fb[1];break;
+    case GF1_AP_FB_92_ADDR: value=m->fb[2];break;
+    case GF1_AP_FB_94_ADDR: value=m->fb[3]+(m->fb_torn && m->count>24);break;
+    case GF1_AP_FB_96_ADDR: value=m->fb[4];break;
+    case GF1_AP_FB_9A_ADDR: value=m->fb[5];break;
+    case GF1_AP_FB_A4_ADDR: value=m->fb[6];break;
     default:return false;
     }
     if(n!=1 && n!=2 && n!=4) return false;
@@ -48,6 +58,12 @@ int main(void){
     assert(gf1_probe_native_active(&s) && s.preview_cmd_active==1 && s.preview_submode==1);
     m.isp_req=2;m.isp_applied=1;m.isp_pipeline=0x12345678;
     assert(gf1_probe_capture(read_mem,&m,&s) && s.isp_requested==2 && s.isp_applied==1 && s.isp_pipeline==0x12345678);
+    m.fb[3]=0x1234;m.fb[6]=0xabcd;
+    assert(gf1_probe_capture(read_mem,&m,&s));
+    assert(s.feedback_valid_raw==1 && s.m_assist_raw==1 && s.feedback[3]==0x1234 && s.feedback[6]==0xabcd);
+    m.fb_torn=true;m.count=0;
+    assert(!gf1_probe_capture(read_mem,&m,&s) && s.feedback[3]==0x1234);
+    m.fb_torn=false;
     m.state=0x101;
     assert(gf1_probe_capture(read_mem,&m,&s) && !gf1_probe_candidate_manual(&s));
     m.state=1;m.app=2;

@@ -48,5 +48,18 @@
 #define GF1_AP_PREVIEW_INDICATOR_ADDR  0x7412E942u
 #define GF1_AP_PREVIEW_CMD_ACTIVE_ADDR 0x74133161u
 
+/* Image-task feedback block copied to UI at 0x4001D3D2/0x7BC46A98.
+ * Exact locations and widths, not decoded EV values or freshness signals. */
+#define GF1_AP_FB_VALID_RAW_ADDR       0x74132B88u /* u32 */
+#define GF1_AP_FB_8E_ADDR              0x74132B8Eu /* u16 */
+#define GF1_AP_FB_90_ADDR              0x74132B90u
+#define GF1_AP_FB_92_ADDR              0x74132B92u
+#define GF1_AP_FB_94_ADDR              0x74132B94u
+#define GF1_AP_FB_96_ADDR              0x74132B96u
+#define GF1_AP_FB_9A_ADDR              0x74132B9Au
+#define GF1_AP_FB_A4_ADDR              0x74132BA4u
+#define GF1_AP_M_ASSIST_RAW_ADDR       0x7412E881u /* u8 */
+#define GF1_AP_FB_FIELD_COUNT          7u
+
 /* Static evidence only: no address is authorized for writes or calls. */
 #endif

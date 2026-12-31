@@ -29,5 +29,14 @@ bool gf1_diag_format(const gf1_probe_snapshot *s,char lines[GF1_DIAG_LINES][GF1_
     p=literal(lines[3],"REQ ");p=hex(p,s->isp_requested,8);
     p=literal(p," AP ");p=hex(p,s->isp_applied,8);
     p=literal(p," PIPE ");*hex(p,s->isp_pipeline,8)=0;
+    p=literal(lines[4],"FB ");p=hex(p,s->feedback_valid_raw,8);
+    p=literal(p," AM ");p=hex(p,s->m_assist_raw,2);
+    p=literal(p," 8E ");p=hex(p,s->feedback[0],4);
+    p=literal(p," 90 ");*hex(p,s->feedback[1],4)=0;
+    p=literal(lines[5],"92 ");p=hex(p,s->feedback[2],4);
+    p=literal(p," 94 ");p=hex(p,s->feedback[3],4);
+    p=literal(p," 96 ");p=hex(p,s->feedback[4],4);
+    p=literal(p," 9A ");p=hex(p,s->feedback[5],4);
+    p=literal(p," A4 ");*hex(p,s->feedback[6],4)=0;
     return true;
 }

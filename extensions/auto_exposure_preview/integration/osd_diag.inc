@@ -16,9 +16,9 @@ static void ap_diag_draw(void) {
     char lines[GF1_DIAG_LINES][GF1_DIAG_COLS + 1u];
     if (!gf1_diag_format(&snapshot, lines)) return;
     uint8_t *fb = (uint8_t *)(uintptr_t)address;
-    /* A bounded 360 x 42 panel, nowhere else. No force-redraw/timer
+    /* A bounded 360 x 62 panel, nowhere else. No force-redraw/timer
      * calls from the OSD task, and no preview/control calls. */
-    fill_rect(fb, stride, 0, 72, 360, 42, CLUT_BLACK);
+    fill_rect(fb, stride, 0, 72, 360, 62, CLUT_BLACK);
     for (unsigned i = 0; i < GF1_DIAG_LINES; ++i)
         draw_text5x7_centered(fb, stride, 0, 360, 74 + (int)i * 10,
                              lines[i], (int)GF1_DIAG_COLS, CLUT_WHITE);

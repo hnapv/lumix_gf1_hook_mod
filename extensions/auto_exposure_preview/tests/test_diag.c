@@ -9,6 +9,7 @@ int main(void){
     gf1_probe_snapshot s={.state=1,.app_mode=1,.shooting_mode=0x12,
       .submode=0,.movie_flag=0,.preview_flags=0x40,.preview_submode=1,
       .preview_indicator=2,.preview_cmd_active=1,.exposure={5,0xfedc,0x1234},
+      .feedback_valid_raw=1, .m_assist_raw=1, .feedback={0,1,2,3,4,5,6},
       .isp_requested=2,.isp_applied=1,.isp_pipeline=0x12345678};
     char lines[GF1_DIAG_LINES][GF1_DIAG_COLS+1];
     assert(gf1_diag_format(&s,lines));
@@ -16,6 +17,12 @@ int main(void){
     assert(!strcmp(lines[1],"ISO 0005 TV FEDC AV 1234"));
     assert(!strcmp(lines[2],"PREVIEW 1 SUB 01 UI 02 CMD 01"));
     assert(!strcmp(lines[3],"REQ 00000002 AP 00000001 PIPE 12345678"));
+    assert(!strcmp(lines[4],"FB 00000001 AM 01 8E 0000 90 0001"));
+    assert(!strcmp(lines[5],"92 0002 94 0003 96 0004 9A 0005 A4 0006"));
+    assert(gf1_diag_allowed_read(GF1_AP_FB_VALID_RAW_ADDR,4));
+    assert(gf1_diag_allowed_read(GF1_AP_FB_94_ADDR,2));
+    assert(!gf1_diag_allowed_read(GF1_AP_FB_94_ADDR,4));
+    assert(!gf1_diag_allowed_read(GF1_AP_FB_94_ADDR+1,2));
     for(unsigned i=0;i<GF1_DIAG_LINES;i++) assert(strlen(lines[i])<=GF1_DIAG_COLS);
     s.state=0x101; assert(!gf1_diag_format(&s,lines));
     s.state=1;s.app_mode=2;assert(!gf1_diag_format(&s,lines));

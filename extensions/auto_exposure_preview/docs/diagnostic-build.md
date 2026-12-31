@@ -1,4 +1,4 @@
-# dev.3 diagnostic SD runtime (developer-only)
+# dev.4 diagnostic SD runtime (developer-only)
 
 This is **not Auto Preview yet**, and no diagnostic binary has been validated
 on a real GF1. It displays raw internal values without writing them or calling
@@ -46,7 +46,7 @@ that card only. Open Film Hook once using long Q.MENU, then close normally.
 The diagnostic panel should appear in recording Live View. In other screens
 the panel should not draw. Stock Preview is still manual.
 
-Record photos/video of the four lines for P/A/S/M. In M, change each setting
+Record photos/video of the six lines for P/A/S/M. In M, change each setting
 individually and note which hexadecimal field changes; do not interpret raw
 values as photographic units. Test stock Preview, DISPLAY and exit separately.
 Record requested and applied ISP mode; there can be asynchronous lag.
@@ -61,7 +61,10 @@ from all possible runtime failures.
 | ISO / TV / AV | Raw settings candidates |
 | PREVIEW / SUB / UI / CMD | Stock bit, Preview submode, UI indicator, command byte |
 | REQ / AP / PIPE | Requested mode, mode transition state, pipeline state (candidates) |
+| FB / AM / 8E / 90 | Raw feedback word, M-assistance candidate and two raw halfwords |
+| 92 / 94 / 96 / 9A / A4 | Additional UI-feedback halfwords (not EV values) |
 
+See [smooth preview](smooth-preview.md) for the fixed-scene/changed-light correlation plan.
 The output is intended to resolve physical-mode/setting correlation and
 the distinction between a requested preview and its applied state. It must not
 be used as proof of accurate exposure simulation.

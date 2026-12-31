@@ -168,6 +168,39 @@ def inspect_isp(image):
             "pipeline_state_candidate":"0x74275B04",
             "status":"static routing and stores verified; brightness output still untested"}
 
+# Feedback block crossing from image task to UI (not a calibrated meter).
+SMOOTH_FLASH_CALLS = {0x4001D3D2:0x7BC46A49, 0x4001D44F:0x400249CF,
+                      0x4001D4CB:0x400250FB}
+SMOOTH_OVERLAY_CALLS = {0x7BC46984:0x7BC46F54, 0x7BC46A98:0x7BC46F54}
+SMOOTH_FLASH_ANCHORS = {
+    0x4001D437:(0xA5FC,0x74132B88), 0x4001D441:(0xACFC,0x74132B90),
+    0x4001D447:(0xADFC,0x74132B92), 0x4001D454:(0xAEFC,0x74132B94),
+    0x4001D463:(0xAEFC,0x74132B96), 0x4001D4AA:(0xAEFC,0x74132B8E),
+    0x4001D4BB:(0xAEFC,0x74132B9A), 0x4001D4C3:(0xAEFC,0x74132BA4),
+    0x4001F217:(0x82FC,0x7412E881),
+}
+SMOOTH_OVERLAY_ANCHORS = {
+    0x7BC4697C:(0xDCFC,0x74275414), 0x7BC46A90:(0xDDFC,0x74275414),
+    0x7BC46989:(0xA5FC,0x7427561C), 0x7BC46A80:(0xA5FC,0x7427561C),
+}
+def inspect_smooth_feedback(image):
+    if len(image)!=SIZE: raise ValueError("incorrect unpacked image size")
+    overlay=image[0x510000:0x6AB900]
+    for buf,base,calls,anchors in (
+        (image,FLASH_BASE,SMOOTH_FLASH_CALLS,SMOOTH_FLASH_ANCHORS),
+        (overlay,0x7BC00000,SMOOTH_OVERLAY_CALLS,SMOOTH_OVERLAY_ANCHORS)):
+        for pc,dest in calls.items():
+            if call_target(buf,pc,base)!=dest:
+                raise ValueError(f"feedback call mismatch {pc:#x}")
+        for pc,expected in anchors.items():
+            if struct.unpack_from("<HI",buf,pc-base)!=expected:
+                raise ValueError(f"feedback operand mismatch {pc:#x}")
+    return {
+        "image_feedback_block":"0x74275414", "ui_feedback_block":"0x74132B88",
+        "byte_count":32, "update_mask":"0x200",
+        "status":"feedback transport verified statically; EV interpretation, source age and display-only gain unresolved",
+    }
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("firmware",type=Path)
@@ -184,6 +217,7 @@ def main():
                       "preview":inspect_preview(image),
                       "exposure":inspect_exposure(image),
                       "isp":inspect_isp(image),
+                      "smooth_feedback":inspect_smooth_feedback(image),
                       "status":"static tables and preview call sites verified; native adapter still unverified"},
                      indent=2))
 if __name__ == "__main__":
