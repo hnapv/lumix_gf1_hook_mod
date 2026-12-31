@@ -64,6 +64,8 @@ passes host C syntax checks. The local research host has no AM33 compiler. GitHu
 separate diagnostic-only payload using AM33 GCC 7.3.0; **no in-camera test
 is claimed**.
 
+[Successful dev.4 CI, 2026-12-31](https://github.com/hnapv/lumix_gf1_hook_mod/actions/runs/52909217004): host tests, standalone smooth-core target compilation (MN10300), and cross-build of the six-line read-only SD diagnostic all passed. [Diagnostic artifact](https://github.com/hnapv/lumix_gf1_hook_mod/actions/runs/52909217004/artifacts/18306378992) expires 2027-01-07. **Not the smooth-preview feature**: no display-gain adapter is linked or enabled. No hardware testing.
+
 [Previous dev.3 diagnostic build, 2026-12-31](https://github.com/hnapv/lumix_gf1_hook_mod/actions/runs/52903145840)
 verified 7,306 bytes (7,274 payload bytes), entry 0x7BD96220, CRC-32 EF132E28,
 FNV-1a 3C86AC80 and SHA-256
