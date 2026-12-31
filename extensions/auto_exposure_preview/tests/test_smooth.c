@@ -102,6 +102,27 @@ int main(void) {
             assert(fabs(p.linear_gain_q12 / (4096.0 * pow(2.0, third*sign/3.0)) - 1) < 0.005);
         }
     }
+    /* D63 real-camera frames: 1/160 -> 1/400 -> 1/500; ISO 800 -> 200
+     * clips at -9. Host-only fixture: hardware freshness and display
+     * ownership are synthetic prerequisites, not proven by the video. */
+    static const uint16_t observed[] = {0xffff,0xfffb,0xfffa,0xfff7};
+    static const int16_t expected_q8[] = {-85,-427,-512,-768};
+    meter.polarity = GF1_METER_POSITIVE_BRIGHTENS;
+    for (i=0; i<sizeof(observed)/sizeof(observed[0]); ++i) {
+        meter.meter_feedback_raw=observed[i];
+        meter.meter_ui_raw=(uint8_t)observed[i];
+        p=gf1_smooth_meter_plan(&meter);
+        assert(p.active && p.delta_ev_q8==expected_q8[i]);
+        assert(p.linear_gain_q12 < GF1_SMOOTH_Q12_ONE);
+        if (i) assert(p.linear_gain_q12 < old.linear_gain_q12);
+        old=p;
+    }
+    /* Never remove the display-only guard simply because the meter
+     * matches real-camera observations. */
+    meter.flags &= ~GF1_SMOOTH_DISPLAY_ONLY_PROVEN;
+    identity(gf1_smooth_meter_plan(&meter));
+    meter.flags = GF1_SMOOTH_REQUIRED;
+    meter.polarity = GF1_METER_POSITIVE_BRIGHTENS;
     meter.meter_feedback_raw=0x00fd;meter.meter_ui_raw=0xfd;
     identity(gf1_smooth_meter_plan(&meter));
     meter.meter_feedback_raw=0xfffd;meter.meter_ui_raw=0xfd;

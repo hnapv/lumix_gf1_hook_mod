@@ -20,6 +20,13 @@ menu. No new gain control, timers, refresh or key behavior. Both first-key
 and flicker issues also occur on upstream v1.0.1 per user report.
 See [visibility and hardware test](docs/diagnostic-visibility.md).
 
+**Real-camera video (D63):** the live diagnostic is visible; the raw meter
+tracks shutter changes with the expected signed thirds-of-stop polarity,
+while ISO and Av raw settings track independently. Native Preview toggles
+its state and image brightness without changing the observed LCD output
+shadows. The gain backend remains unverified. See
+[hardware findings and next calibration](docs/hardware-video-dev63.md).
+
 ## dev.6.2: prior menu-only diagnostic and isolation
 Hardware photo confirms D61 DIAG loaded, but the separate panel did not appear.
 User reports the original v1.0.1 menu also flickers. The first key may be ignored;
