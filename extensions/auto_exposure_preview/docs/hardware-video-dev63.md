@@ -64,3 +64,47 @@ a simple backlight dimmer as exposure simulation.
 
 Both original v1.0.1 menu flicker and first-key miss have been reported on
 this same device, and remain independent defects.
+
+## Follow-up Monitor video (8421.mp4)
+
+The 21.1-second follow-up clip shows LCD MODE OFF in the setup menu,
+then multiple changes in MONITOR, followed by a return to ordinary M
+Live View. Only the endpoints provide D63 readings. Both endpoints
+show ISO 400, 1/50 s, f/2.2, PRE 0 / SUB 00 / IND 00, OUT 01.
+Selected readable frames:
+
+| Time (s) | LCD BR | LCD CT | G shadow (hex) | B shadow (hex) |
+|---:|---:|---:|---|---|
+| 0.00 | 3 | 3 | 00000050 | 00000010 |
+| 20.03 | 1 | 5 | 00000060 | 00000000 |
+
+The stock controls demonstrably change both traced shadow fields.
+The net changes are BR -2 with B -16, and CT +2 with G +16.
+This is a two-point correlation, not a verified linear mapping or
+independent one-control optical calibration: both indexes changed,
+the scene framing shifted, and external video exposure is unknown.
+The footage does not provide isolated, settled gray-patch and UI
+measurements for each setting, so it cannot establish pre-OSD ordering
+or an image-only correction. Do not infer an EV-per-step from these
+numbers. In particular the last settings are not the initial settings;
+restore BR/CT to their initial values using the stock UI if desired.
+
+Static follow-up: native calls to 0x40194A40 and 0x40194A35 are
+associated with monitor/output configuration. 0x40194A40 can also
+program a series of 0x9C000F60..0x9C000F72 fields, plus 0x9C000F18
+and 0x9C000F5E. 0x40194A35 delegates to a ten-halfword register
+write routine at 0x40194AA6. Another native output configuration
+routine (0x40194A61) writes multiple separate coefficient groups;
+their purpose and placement in the video path are not established.
+These are not evidence of a standalone safe luma multiplier.
+The existing OSD hook has no verified contract for running these
+routines, and the native settings persist independently of preview.
+
+Decision: retain the monitor mapping as evidence, but do not use the
+native monitor settings, its register writer, or the shared film
+colour curve as the automatic-exposure backend. Next reverse-engineer
+the image-only display plane or other display-exclusive correction
+upstream of OSD composition. The runtime stays read-only; no new
+camera binary or firmware flash is justified by this clip alone.
+The already installed D63 remains usable, and no logfile or repeated
+firmware install is necessary at this stage.

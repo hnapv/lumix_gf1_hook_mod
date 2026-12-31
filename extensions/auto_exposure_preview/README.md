@@ -25,7 +25,11 @@ tracks shutter changes with the expected signed thirds-of-stop polarity,
 while ISO and Av raw settings track independently. Native Preview toggles
 its state and image brightness without changing the observed LCD output
 shadows. The gain backend remains unverified. See
-[hardware findings and next calibration](docs/hardware-video-dev63.md).
+[hardware findings and Monitor calibration](docs/hardware-video-dev63.md).
+Follow-up real-device video confirms LCD monitor indices BR 3→1 / CT 3→5
+and corresponding output shadows B 0x10→0x00 / G 0x50→0x60. This
+validates the mapping at those endpoints, not image-only ownership,
+EV scaling or safe commit timing. No new camera binary is released.
 
 ## dev.6.2: prior menu-only diagnostic and isolation
 Hardware photo confirms D61 DIAG loaded, but the separate panel did not appear.
