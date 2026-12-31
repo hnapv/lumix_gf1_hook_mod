@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: MIT */
+#include "gf1_diag_text.h"
+static char *literal(char *out,const char *s) {
+    while(*s) *out++=*s++;
+    return out;
+}
+static char *hex(char *out,uint32_t v,unsigned digits) {
+    static const char chars[]="0123456789ABCDEF";
+    while(digits) {
+        --digits;
+        *out++=chars[(v>>(digits*4))&15u];
+    }
+    return out;
+}
+bool gf1_diag_format(const gf1_probe_snapshot *s,char lines[GF1_DIAG_LINES][GF1_DIAG_COLS+1]){
+    char *p;
+    if(!s || !lines || s->state!=1u || s->app_mode!=1u) return false;
+    p=literal(lines[0],"DIAG MODE ");
+    p=hex(p,s->shooting_mode,2);p=literal(p," SUB ");
+    p=hex(p,s->submode,2);p=literal(p," MOV ");
+    *hex(p,s->movie_flag,2)=0;
+    p=literal(lines[1],"ISO ");p=hex(p,s->exposure.iso_code,4);
+    p=literal(p," TV ");p=hex(p,s->exposure.shutter_code,4);
+    p=literal(p," AV ");*hex(p,s->exposure.aperture_code,4)=0;
+    p=literal(lines[2],"PREVIEW ");p=hex(p,(uint32_t)gf1_probe_native_active(s),1);
+    p=literal(p," SUB ");p=hex(p,s->preview_submode,2);
+    p=literal(p," UI ");p=hex(p,s->preview_indicator,2);
+    p=literal(p," CMD ");*hex(p,s->preview_cmd_active,2)=0;
+    p=literal(lines[3],"REQ ");p=hex(p,s->isp_requested,8);
+    p=literal(p," AP ");p=hex(p,s->isp_applied,8);
+    p=literal(p," PIPE ");*hex(p,s->isp_pipeline,8)=0;
+    return true;
+}

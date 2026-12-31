@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: MIT */
+#include "gf1_diag_text.h"
+#include "gf1_diag_target.h"
+#include "gf1_v122_preview_map.h"
+#include <assert.h>
+#include <string.h>
+#include <stdio.h>
+int main(void){
+    gf1_probe_snapshot s={.state=1,.app_mode=1,.shooting_mode=0x12,
+      .submode=0,.movie_flag=0,.preview_flags=0x40,.preview_submode=1,
+      .preview_indicator=2,.preview_cmd_active=1,.exposure={5,0xfedc,0x1234},
+      .isp_requested=2,.isp_applied=1,.isp_pipeline=0x12345678};
+    char lines[GF1_DIAG_LINES][GF1_DIAG_COLS+1];
+    assert(gf1_diag_format(&s,lines));
+    assert(!strcmp(lines[0],"DIAG MODE 12 SUB 00 MOV 00"));
+    assert(!strcmp(lines[1],"ISO 0005 TV FEDC AV 1234"));
+    assert(!strcmp(lines[2],"PREVIEW 1 SUB 01 UI 02 CMD 01"));
+    assert(!strcmp(lines[3],"REQ 00000002 AP 00000001 PIPE 12345678"));
+    for(unsigned i=0;i<GF1_DIAG_LINES;i++) assert(strlen(lines[i])<=GF1_DIAG_COLS);
+    s.state=0x101; assert(!gf1_diag_format(&s,lines));
+    s.state=1;s.app_mode=2;assert(!gf1_diag_format(&s,lines));
+    assert(gf1_diag_allowed_read(GF1_AP_UI_STATE_ADDR,4));
+    assert(!gf1_diag_allowed_read(GF1_AP_UI_STATE_ADDR,1));
+    assert(gf1_diag_allowed_read(GF1_AP_ISO_CODE_CANDIDATE,1));
+    assert(!gf1_diag_allowed_read(GF1_AP_ISO_CODE_CANDIDATE,2));
+    assert(gf1_diag_allowed_read(GF1_AP_AV_CODE_ADDR,2));
+    assert(!gf1_diag_allowed_read(GF1_AP_AV_CODE_ADDR+1,2));
+    assert(!gf1_diag_allowed_read(GF1_AP_ISP_REQUESTED_ADDR,8));
+    assert(!gf1_diag_allowed_read(0x40000000,4));
+    uint8_t b[4]={0};assert(!gf1_diag_target_read(NULL,GF1_AP_UI_STATE_ADDR,b,4));
+    puts("GF1 diagnostic text and field whitelist: all host assertions passed");
+}
