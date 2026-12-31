@@ -1,6 +1,10 @@
 # Lumix DMC-GF1 Film Hook Mod
 
+[![Latest Release](https://img.shields.io/github/v/release/huubinh-git/lumix_gf1_hook_mod?style=flat-square)](https://github.com/huubinh-git/lumix_gf1_hook_mod/releases)
+
 A lightweight, SD-resident **63-roll Film Simulation Hook** for the **Panasonic Lumix DMC-GF1** (Venus Engine HD, MN10300).
+
+> **Download:** Grab the ready-to-use builder ZIP from the **[Releases](https://github.com/huubinh-git/lumix_gf1_hook_mod/releases)** page (or clone this repo).
 
 Only a **755-byte SD-Loader** is written into an unused Flash code cave (`0x404F0000`). The Film Hook UI, 63 calibrated film colour recipes, and live ISP colour hook all run from your SD card (`GF1HOOK.BIN` + `GF1LOOKS.BIN`). Removing the files from your SD card instantly restores 100% stock camera behaviour.
 
