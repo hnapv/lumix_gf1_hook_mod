@@ -27,13 +27,23 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/am33"
           curl --fail --location --retry 3 --proto '=https' --tlsv1.2 'https://www.kernel.org/pub/tools/crosstool/files/bin/x86_64/7.3.0/x86_64-gcc-7.3.0-nolibc_am33_2.0-linux.tar.xz' -o "$RUNNER_TEMP/am33.tar.xz"
-          sha256sum "$RUNNER_TEMP/am33.tar.xz"
+          echo "760311b9ed913ee3f1a935636af19e91c0171aed09fe1fbe01c51e829b52ece6  $RUNNER_TEMP/am33.tar.xz" | sha256sum --check
           tar -xJf "$RUNNER_TEMP/am33.tar.xz" -C "$RUNNER_TEMP/am33" --no-same-owner
           compiler=$(find "$RUNNER_TEMP/am33" -type f -name am33_2.0-linux-gcc -print -quit)
           if [ -z "$compiler" ]; then compiler=$(find "$RUNNER_TEMP/am33" -name am33_2.0-linux-gcc -print -quit); fi
           test -n "$compiler"
           printf 'GF1_CROSS=%s\n' "${compiler%gcc}" >> "$GITHUB_ENV"
           "$compiler" --version
+      - name: Extract legacy GCC host libraries in private runner directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/am33-host"
+          curl --fail --location --retry 3 --proto '=https' 'https://archive.debian.org/debian/pool/main/i/isl/libisl15_0.18-1_amd64.deb' -o "$RUNNER_TEMP/isl.deb"
+          curl --fail --location --retry 3 --proto '=https' 'https://archive.debian.org/debian/pool/main/m/mpfr4/libmpfr4_3.1.5-1_amd64.deb' -o "$RUNNER_TEMP/mpfr.deb"
+          dpkg-deb -x "$RUNNER_TEMP/isl.deb" "$RUNNER_TEMP/am33-host"
+          dpkg-deb -x "$RUNNER_TEMP/mpfr.deb" "$RUNNER_TEMP/am33-host"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/am33-host/usr/lib/x86_64-linux-gnu" >> "$GITHUB_ENV"
       - name: Cross-compile diagnostic-only runtime
         shell: bash
         run: |
