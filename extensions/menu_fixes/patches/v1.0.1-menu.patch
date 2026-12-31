@@ -49,17 +49,32 @@
      osd_clear_hook_band();
      fw_qmenu_close_restore();
      fw_set_ui_state(0x01u);
-@@ -124,7 +146,12 @@
+@@ -103,7 +125,7 @@
+             return 1;
+         }
+ 
+-        if (event == GF1_EV_KEY && (arg & 0xFFFFu) == GF1_KEY_RIGHT &&
++        if (event == GF1_EV_KEY && arg == GF1_KEY_RIGHT &&
+             fw_get_app_mode() == 1u &&
+             (*(volatile uint8_t *)GF1_QMENU_ACTIVE_FLAG) == 1u &&
+             is_qmenu_still_held()) {
+@@ -124,7 +146,18 @@
          uint32_t is_repeat = (arg >> 16) & 0xFFFFu;
          int total_items = (int)st->valid_count + 1;
  
 -        if (is_repeat != 0u) {
-+        /* Stock high halfword denotes repeat for directional keys. Never
-+         * throttle a dial detent, confirm, cancel, shutter or playback. */
++        /* GF1 v1.22: 0=press/detent (0x40026E15/0x40026EA5),
++         * 1=held repeat (0x40026E58), 2=release (0x40026AD7/E6).
++         * Handle a press once; never apply a look again when the key is
++         * released. Unknown phases are consumed, not guessed. */
 +        const int direction = k == GF1_KEY_LEFT || k == GF1_KEY_RIGHT ||
 +                              k == GF1_KEY_UP || k == GF1_KEY_DOWN;
-+        if (k == GF1_KEY_QMENU && is_repeat != 0u) return 1;
-+        if (direction && is_repeat == 1u) {
++        if (is_repeat >= 2u) {
++            st->repeat_div = 0u;
++            return 1;
++        }
++        if (is_repeat == 1u) {
++            if (!direction) return 1;
              if ((++st->repeat_div & 3u) != 0u) return 1;
          } else {
              st->repeat_div = 0u;
@@ -307,7 +322,7 @@
      } else {
          const char *l1 = r->label1;
          const char *l2 = r->label2;
-@@ -394,63 +436,171 @@
+@@ -394,63 +436,193 @@
                  l2 = r->label1 + sp + 1;
              }
          }
@@ -366,7 +381,7 @@
 +        int title_max_x = sw - 82;
 +        if (selected == 0u) {
 +            int nx = draw_text18_clipped(dst, 8, HOOK_Y + 4, title_max_x, "NO FILM", CLUT_KODAK_GOLD);
-+            draw_text18_clipped(dst, nx + 8, HOOK_Y + 4, title_max_x, "STOCK M1", CLUT_WHITE);
++            draw_text18_clipped(dst, nx + 8, HOOK_Y + 4, title_max_x, "STOCK M2", CLUT_WHITE);
 +        } else {
 +            const gf1_look_rec_t *cur = colour_get_slot((int)selected - 1);
 +            if (cur) {
@@ -452,6 +467,37 @@
 +    return 1;
 +}
 +
++/* A palette run may end inside a framebuffer word. M1 could write
++ * that word in several byte stores, even though final colors were ready.
++ * Decode a complete row in cached RAM first; then compare/write each
++ * aligned VRAM word exactly once. Never write stride padding. */
++static void present_row(volatile uint8_t *out, const uint32_t *row,
++                        unsigned width) {
++    volatile uint32_t *words = (volatile uint32_t *)(uintptr_t)out;
++    const unsigned full = width >> 2;
++    for (unsigned i = 0; i < full; ++i) {
++        const uint32_t color = row[i];
++        if (words[i] != color) words[i] = color;
++    }
++    const uint8_t *bytes = (const uint8_t *)row;
++    for (unsigned x = full << 2; x < width; ++x)
++        if (out[x] != bytes[x]) out[x] = bytes[x];
++}
++
++static void decode_row(uint32_t *scratch, unsigned idx) {
++    const uint8_t *row = menu_rle + menu_offsets[idx];
++    uint8_t *out = (uint8_t *)scratch;
++    unsigned x = 0;
++    for (unsigned k = 0; k < menu_lengths[idx]; k += 2u) {
++        unsigned n = row[k];
++        const uint8_t c = row[k + 1];
++        while (n && (x & 3u)) { out[x++] = c; --n; }
++        const uint32_t word = (uint32_t)c * 0x01010101u;
++        while (n >= 4u) { scratch[x >> 2] = word; x += 4u; n -= 4u; }
++        while (n--) out[x++] = c;
++    }
++}
++
 +static void present_uncached(volatile uint8_t *fb, int width,
 +                             uint8_t selected, uint8_t count) {
 +    uint8_t *scratch = (uint8_t *)menu_stripe;
@@ -459,15 +505,8 @@
 +        menu_target_t dst = {scratch, width, y, y + MENU_STRIPE_ROWS};
 +        draw_hook_strip(&dst, selected, count);
 +        for (int i = 0; i < MENU_STRIPE_ROWS; ++i) {
-+            const uint8_t *src = scratch + i * MENU_STRIDE;
-+            volatile uint8_t *out = fb + (y + i) * MENU_STRIDE;
-+            unsigned x = 0;
-+            while (x < (unsigned)width) {
-+                unsigned run = 1;
-+                while (x + run < (unsigned)width && src[x + run] == src[x]) ++run;
-+                write_span(out + x, run, src[x]);
-+                x += run;
-+            }
++            present_row(fb + (y + i) * MENU_STRIDE,
++                        menu_stripe + i * (MENU_STRIDE / 4), (unsigned)width);
 +        }
      }
  }
@@ -504,22 +543,20 @@
 +        menu_renderer_available = 1u;
 +        return;
 +    }
-+    /* Repaint the prepared final pixels after each stock draw. Identical
-+     * bytes/words are left alone, including on an unchanged visible bank. */
++    /* Reuse the decoded row for adjacent identical rows. Each aligned
++     * framebuffer word now receives a single complete final-color value;
++     * frequent native partial OSD updates need fewer uncached accesses. */
 +    for (unsigned y = 0; y < HOOK_H; ++y) {
-+        volatile uint8_t *out = fb + (HOOK_Y + y) * MENU_STRIDE;
-+        const uint8_t *row = menu_rle + menu_offsets[y];
-+        unsigned x = 0;
-+        for (unsigned k = 0; k < menu_lengths[y]; k += 2u) {
-+            write_span(out + x, row[k], row[k + 1]);
-+            x += row[k];
-+        }
++        if (y == 0u || menu_offsets[y] != menu_offsets[y - 1])
++            decode_row(menu_stripe, y);
++        present_row(fb + (HOOK_Y + y) * MENU_STRIDE, menu_stripe,
++                    (unsigned)width);
 +    }
 +    menu_renderer_available = 1u;
  }
  
  void osd_request_redraw(void) {
-@@ -459,9 +609,11 @@
+@@ -459,9 +631,11 @@
  
  void osd_clear_hook_band(void) {
      uint32_t stride = 0;
@@ -534,7 +571,7 @@
      fw_osd_refresh();
  }
  
-@@ -473,10 +625,22 @@
+@@ -473,10 +647,22 @@
      uint32_t stride = 0;
      uint8_t *fb = get_uncached_fb(0u, &stride);
      int sw = (int)fw_osd_get_width();

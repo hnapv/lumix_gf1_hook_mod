@@ -31,14 +31,34 @@ static void setup(uint8_t lock) {
 static int key(uint32_t k,uint32_t hi){return hook_qmenu_on_event(GF1_EV_KEY,k|(hi<<16));}
 int main(void){
     map_region(0x74121000,0x1000);map_region(0x7412e000,0x1000);map_region(0x74133000,0x1000);map_region(0x7bd92000,0x1000);
-    for(uint32_t hi=0;hi<=2;hi++){
-        setup(0);assert(hook_qmenu_on_event(GF1_EV_HOOK_OPEN,0)==1);
-        assert(HOOK_STATE->hook_open && restores==1 && unlocks==1 && QMENU_NATIVE_KEY_LOCK==0);
-        assert(key(GF1_KEY_MENU_SET,hi)==1 && !HOOK_STATE->hook_open);
-        assert(HOOK_STATE->committed_idx==0 && restores==2 && unlocks==1);
-        setup(0);hook_qmenu_on_event(GF1_EV_HOOK_OPEN,0);
-        assert(key(GF1_KEY_DIAL_CW,hi)==1 && HOOK_STATE->selected_idx==2);
+    setup(0);assert(hook_qmenu_on_event(GF1_EV_HOOK_OPEN,0)==1);
+    assert(HOOK_STATE->hook_open && restores==1 && unlocks==1 && QMENU_NATIVE_KEY_LOCK==0);
+    /* Native press/release sequence, not isolated phase values. */
+    assert(key(GF1_KEY_RIGHT,0)==1 && HOOK_STATE->selected_idx==2);
+    assert(key(GF1_KEY_RIGHT,2)==1 && HOOK_STATE->selected_idx==2);
+    assert(key(GF1_KEY_RIGHT,0)==1 && HOOK_STATE->selected_idx==3);
+    assert(key(GF1_KEY_RIGHT,2)==1 && HOOK_STATE->selected_idx==3);
+    assert(redraws==3);
+    assert(key(GF1_KEY_LEFT,0)==1 && HOOK_STATE->selected_idx==2);
+    assert(key(GF1_KEY_LEFT,2)==1 && HOOK_STATE->selected_idx==2);
+    for(unsigned k=GF1_KEY_LEFT;k<=GF1_KEY_DOWN;k++){
+        uint8_t before=HOOK_STATE->selected_idx;
+        int before_draw=redraws;
+        assert(key(k,2)==1 && HOOK_STATE->selected_idx==before && redraws==before_draw);
+        assert(key(k,3)==1 && HOOK_STATE->selected_idx==before && redraws==before_draw);
     }
+    assert(key(GF1_KEY_UP,0)==1 && HOOK_STATE->selected_idx==61);
+    assert(key(GF1_KEY_UP,2)==1 && HOOK_STATE->selected_idx==61);
+    assert(key(GF1_KEY_DOWN,0)==1 && HOOK_STATE->selected_idx==2);
+    assert(key(GF1_KEY_DOWN,2)==1 && HOOK_STATE->selected_idx==2);
+    assert(key(GF1_KEY_DIAL_CW,0)==1 && HOOK_STATE->selected_idx==3);
+    assert(key(GF1_KEY_DIAL_CW,0)==1 && HOOK_STATE->selected_idx==4);
+    assert(key(GF1_KEY_DIAL_CW,1)==1 && HOOK_STATE->selected_idx==4);
+    assert(key(GF1_KEY_DIAL_CW,2)==1 && HOOK_STATE->selected_idx==4);
+    assert(key(GF1_KEY_MENU_SET,1)==1 && HOOK_STATE->hook_open);
+    assert(key(GF1_KEY_MENU_SET,2)==1 && HOOK_STATE->hook_open);
+    assert(key(GF1_KEY_MENU_SET,0)==1 && !HOOK_STATE->hook_open);
+    assert(HOOK_STATE->committed_idx==3 && restores==2 && unlocks==1);
     setup(1);hook_qmenu_on_event(GF1_EV_HOOK_OPEN,0);
     assert(HOOK_STATE->hook_open && unlocks==0 && QMENU_NATIVE_KEY_LOCK==1);
     setup(0);installed=0;hook_qmenu_on_event(GF1_EV_HOOK_OPEN,0);
@@ -51,8 +71,9 @@ int main(void){
     assert(key(GF1_KEY_LEFT,0)==1 && HOOK_STATE->selected_idx==63);
     for(int i=0;i<3;i++)assert(key(GF1_KEY_LEFT,1)==1 && HOOK_STATE->selected_idx==63);
     assert(key(GF1_KEY_LEFT,1)==1 && HOOK_STATE->selected_idx==62);
-    assert(key(GF1_KEY_DISP,1)==1 && !HOOK_STATE->hook_open && selected==-1);
+    assert(key(GF1_KEY_LEFT,2)==1 && HOOK_STATE->selected_idx==62);
+    assert(key(GF1_KEY_DISP,0)==1 && !HOOK_STATE->hook_open && selected==-1);
     setup(0);hook_qmenu_on_event(GF1_EV_HOOK_OPEN,0);
-    assert(key(GF1_KEY_SHUTTER_S1,1)==0 && !HOOK_STATE->hook_open);
-    puts("menu controller: opening lock ownership, first confirm, dial, repeats, cancel, shutter and fallback passed");
+    assert(key(GF1_KEY_SHUTTER_S1,0)==0 && !HOOK_STATE->hook_open);
+    puts("menu controller: opening lock ownership, press/release pairs, consecutive detents, hold repeats, confirm, cancel, shutter and fallback passed");
 }

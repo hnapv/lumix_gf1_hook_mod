@@ -1,4 +1,4 @@
-# GF1 Film Hook v1.0.1 — Menu Fix M1 (experimental SD runtime)
+# GF1 Film Hook v1.0.1 — Menu Fix M2 (experimental SD runtime)
 
 A separate patch to the original Film Hook v1.0.1. **Not an Auto Exposure
 Preview build. No flash update.** Requires the already-installed v1.0.1
@@ -11,31 +11,35 @@ GF1LOOKS.BIN and a backup of the previous GF1HOOK.BIN.
   routine only if the previous flag was clear and the expected recording
   state transition has completed. Do not clear pre-existing locks, or
   disable other native checks. Retain the stock exit/restore flow.
-- The first confirm/cancel/dial/shutter event no longer goes through the
-  directional auto-repeat divider. Keep D-pad repeat pacing, and ignore
-  repeated Q.MENU hold events.
+- Decode the verified native event phase: 0 = press/detent, 1 = held
+  repeat, 2 = release. Process phase 0 immediately; throttle only D-pad
+  repeats, consume release and unknown phases. M1 incorrectly treated
+  phase 2 as another press, matching the hardware report of double steps.
+  Keep the original M1 opening-lock ownership fix.
 - Render final pixels into four-row stripes and cache row run-lengths
   in the existing SD module allocation. Present final colors, compare
-  existing pixels/words before writing, and avoid a full-band clear-and-
-  redraw on every display callback. No new OSD hook address, no changes
+  existing pixels/words before writing. M2 decodes each complete scanline
+  in aligned RAM, reuses identical rows, and compares/writes each 32-bit
+  framebuffer word at most once, avoiding split palette-run writes.
+  No full-band clear-and-redraw on every display callback. No new OSD hook address, no changes
   to display/meter/ISP registers; no writes to captured image buffers.
 - Strictly check the two actual plane-0 framebuffer addresses,
   360/361 x 240 geometry and stride 384 measured on the user's GF1.
   If the original RAM patch cannot be installed, leave stock Q.MENU alone.
-- NO FILM title says STOCK M1 as a visible version indicator.
+- NO FILM title says STOCK M2 as a visible version indicator.
 
 ## Install/test (Vietnamese)
 1. Tắt máy. Sao lưu GF1HOOK.BIN hiện có trên thẻ SD.
 2. Chép GF1HOOK.BIN mới vào thư mục gốc thẻ, ghi đè file cũ;
    giữ nguyên GF1LOOKS.BIN. Không chép firmware GF1__123.bin/124.bin,
    không chọn cập nhật firmware.
-3. Bật máy; giữ Q.MENU để mở Film Hook. Chọn NO FILM để nhìn chữ STOCK M1.
+3. Bật máy; giữ Q.MENU để mở Film Hook. Chọn NO FILM để nhìn chữ STOCK M2.
 4. Thả Q.MENU, bấm trái/phải đúng một lần; cuộn Film phải đổi ngay.
    Mở lại và bấm MENU/SET đúng một lần, rồi thử DISPLAY để hủy, vòng xoay
    phía sau, nửa cò chụp và chụp ảnh. Test menu để yên 10 giây,
    thử đổi cuộn liên tục. Nếu vẫn nhấp nháy, gửi clip ngắn.
 5. Nếu có lỗi, tắt máy và gỡ/thay GF1HOOK.BIN bằng file cũ, bật lại.
-   Không cần flash. Bản M1 mới chỉ được kiểm thử trên máy tính, cần xác
+   Không cần flash. Bản M2 mới chỉ được kiểm thử trên máy tính, cần xác
    nhận hai lỗi trên máy thật.
 
 ## Rebuild

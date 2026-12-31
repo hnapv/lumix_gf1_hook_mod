@@ -69,6 +69,12 @@ int main(int argc,char **argv){
             /* Alternate bank, cached state and a complete stock redraw. */
             raw_fb=0x106CB900;memset(fb2,0xE7,sizeof(expected));osd_on_flip();
             assert(!memcmp(fb,fb2,sizeof(expected)));
+            /* Emulate a native refresh that overwrites only the right
+             * side and crosses an aligned word boundary. The entire
+             * right side must return to the exact final menu pixels. */
+            for(unsigned y=HOOK_Y;y<240;y++)
+                memset(fb2+y*384+277,0x00,w-277);
+            osd_on_flip();assert(!memcmp(fb,fb2,sizeof(expected)));
             /* Unchanged frame should not change any values. */
             osd_on_flip();assert(!memcmp(fb,fb2,sizeof(expected)));
         }

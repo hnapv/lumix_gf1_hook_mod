@@ -1,4 +1,4 @@
-name: GF1 Film Hook M1 menu-fix SD runtime
+name: GF1 Film Hook M2 menu-fix SD runtime
 on:
   push:
     branches: [auto-exposure-preview]
@@ -55,10 +55,10 @@ jobs:
           cp extensions/menu_fixes/README.md "$RUNNER_TEMP/gf1review/"
           cp extensions/menu_fixes/docs/analysis.md "$RUNNER_TEMP/gf1review/"
           (cd "$RUNNER_TEMP/gf1review" && sha256sum GF1HOOK.BIN gf1_hook.elf > SHA256SUMS)
-      - name: Save M1 runtime for hardware test
+      - name: Save M2 runtime for hardware test
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: GF1-FilmHook-v1.0.1-MenuFix-M1-SD-ONLY
+          name: GF1-FilmHook-v1.0.1-MenuFix-M2-SD-ONLY
           path: ${{ runner.temp }}/gf1review/
           retention-days: 7
           if-no-files-found: error
