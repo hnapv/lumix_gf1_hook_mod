@@ -69,8 +69,8 @@ def prepare(upstream,out,profile="v1.0.0"):
     # Use upstream-compatible ABI/entry/linker/packer; replace the Makefile
     # with a diagnostic-only build. There is no Flash loader target.
     osd=data["src/hook/osd.c"]
-    # dev.6.2 deliberately restores the normal upstream flip body.
-    # Only the title in the already working NO FILM renderer changes.
+    # dev.6.3 retains the NO FILM title diagnostic and adds a small
+    # geometry-validated panel only when the original menu is closed.
     osd=replace_once(osd,'#include "osd.h"',
          '#include "osd.h"\n#include "../exposure_diag/gf1_diag_menu.h"\n#include "../exposure_diag/gf1_diag_fb.h"\n#include "../exposure_diag/gf1_v122_preview_map.h"')
     osd=replace_once(osd, 'static void draw_hook_to_fb(uint32_t buf_idx) {',
@@ -81,9 +81,15 @@ def prepare(upstream,out,profile="v1.0.0"):
         "    int diag_title = st->selected_idx == 0u && ap_diag_menu_title(fb, stride, sw, buf_idx);\n"
         "    if (diag_title) { /* diagnostic owns only the existing title */ }\n"
         "    else if (st->selected_idx == 0u) {")
-    osd=replace_once(osd, '"STOCK COLOR", CLUT_WHITE', '"D62 FALLBACK", CLUT_WHITE')
+    osd=replace_once(osd, '"STOCK COLOR", CLUT_WHITE', '"D63 FALLBACK", CLUT_WHITE')
     osd=replace_once(osd, "    draw_text18_clipped(fb, stride, sw - 76, HOOK_Y + 4, sw - 4, cnt, CLUT_SILVER);",
         "    if (!diag_title) draw_text18_clipped(fb, stride, sw - 76, HOOK_Y + 4, sw - 4, cnt, CLUT_SILVER);")
+    osd=replace_once(osd,
+        "void osd_on_flip(void) {\n    hook_state_t *st = HOOK_STATE;\n    if (!st->hook_open) return;\n    draw_hook_to_fb(0u);\n}",
+        (ROOT/"integration/osd_live_diag.inc").read_text()+"\nvoid osd_on_flip(void) {\n"
+        "    hook_state_t *st = HOOK_STATE;\n"
+        "    if (st->hook_open) draw_hook_to_fb(0u);\n"
+        "    else ap_diag_live();\n}")
     data["src/hook/osd.c"]=osd
     data["Makefile"]=(ROOT/"integration/Makefile.diag").read_text()
     # Flash loader does not initialise NOLOAD BSS; reject any BSS at link time.

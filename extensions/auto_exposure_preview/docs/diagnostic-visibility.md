@@ -1,3 +1,52 @@
+# dev.6.3 – hardware-confirmed geometry (2027-01-01)
+
+User's two dev.6.2 photographs: both show state 0x27, record app 1,
+W 0169, H 00F0, STR 00000180, GUARD 0. The plane-0 getter alternates
+between 1064D000 and 106CB900. Mode 12, ISO 0E, AV 0200 and TV
+0700 -> 0900. Meter FFF7 and UI F7 in both shots; signed -9 candidate
+is at the static traced clamp. The photos do not establish meter polarity,
+freshness, exact displayed brightness or a usable gain backend.
+
+The former width==360 check excluded the actual 361-pixel OSD. New live
+panel guard accepts width 360/361, height 240, stride exactly 384, and
+only the two traced buffer addresses (including their known aliases).
+The menu title reports D63 OFF, and the geometry guard should now pass.
+After closing the menu, the existing flip callback may draw a compact
+4-line panel in ordinary record app 1/UI state 1, not movie. Buffer and
+state are checked again before painting. No additional refresh, key
+injection, flash or exposure/display register writes. Measurements are
+instantaneous raw values, not an assured synchronized snapshot.
+
+## Real camera test
+- With matching v1.0.1 loader, turn camera off and replace only GF1HOOK.BIN.
+  Keep GF1LOOKS.BIN; do not flash. Activate via long Q.MENU once per power
+  cycle and close normally. If no panel, photograph D63 OFF/GUARD first.
+- In M, aim at an evenly lit subject and adjust settings until the stock
+  meter approaches 0 (avoid the saturated +/-3 EV ends).
+- Film the ordinary Live View with the four-line panel visible and the
+  stock exposure bar; change shutter by one stop faster then back, ISO by
+  one stop higher then back, and aperture by one stop smaller then back.
+  Do not change composition, ISO, shutter or aperture other than the one
+  being tested. Pause a second or two at each setting. If possible lock
+  the external phone camera exposure. With settings fixed, move to
+  brighter and darker subjects. Record whether the overlay vanishes,
+  flickers, or slows down relative to original; no log file needed.
+- Optionally photograph the panel with native Preview off/on and exit.
+  Panel absent on other UI states is expected.
+- Stop and restore original runtime with camera off if unexpected behavior.
+  No claim of working smooth exposure simulation or hardware safety.
+
+Both menu flicker and first-key miss reproduced on the original v1.0.1
+per user report. They are separate from the diagnostic geometry fault.
+The stock dispatcher filters key events before its state handlers, and
+the original Film Hook throttles events with nonzero high argument bits
+before checking MENU/SET. Either may contribute; there is not yet proof.
+No change to key handling or upstream menu rendering in this build other
+than the existing NO FILM diagnostic title. Avoid patching the global key
+filter or buffer flip blindly.
+
+---
+
 # dev.6.2 – menu-only diagnostic (2027-01-01)
 
 Real GF1 photo confirms NO FILM D61 DIAG, but no external diagnostic panel.

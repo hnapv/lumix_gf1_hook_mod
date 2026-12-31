@@ -1,10 +1,10 @@
-# dev.6.2 diagnostic SD runtime (developer-only)
+# dev.6.3 diagnostic SD runtime (developer-only)
 
-This is **not Auto Preview yet**. The previous D61 marker was visible on the
-user's hardware but its separate panel was not. dev.6.2 shows only three
-compact status lines in the existing NO FILM title. No extra Live View
-drawing or exposure writes. A RAM crash is still possible; remove the SD
-runtime only with the camera off. Never flash a new firmware for this test.
+This is **not Auto Preview yet**. The photos from dev.6.2 show actual
+361x240 OSD and 384-byte stride. dev.6.3 uses a bounded four-line Live View
+panel with the two observed buffers and the same upstream post-draw hook.
+No gain or exposure writes. A runtime crash is still possible; never flash
+a new firmware for this test, and turn the camera off before changing SD files.
 
 ## Build from a reviewed upstream checkout
 
@@ -38,8 +38,8 @@ on hardware.
 
 ## Test plan (only after a reviewed actual cross-build)
 
-For dev.6.2 CI artifacts use a GF1 with the matching Film Hook v1.0.1 loader.
-See [menu diagnostics and hardware test](diagnostic-visibility.md).
+For dev.6.3 CI artifacts use a GF1 with the matching Film Hook v1.0.1 loader.
+See [Live View diagnostics and hardware test](diagnostic-visibility.md).
 No changes to firmware version, languages, recipe data or key handling.
 The menu diagnostic deliberately does not claim synchronized exposure
 feedback, working automatic Preview, or a fix to original menu flicker.

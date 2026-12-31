@@ -51,6 +51,13 @@ int main(void){
     assert(!gf1_diag_fb_address(0x1064d000,359,360,240,&fb));
     assert(!gf1_diag_fb_address(0x1064d000,4097,360,240,&fb));
     assert(!gf1_diag_fb_address(0x1064d000,360,320,240,&fb));
+    assert(gf1_diag_fb_address(0x1064d000,384,361,240,&fb)&&fb==0xb464d000);
+    assert(gf1_diag_fb_address(0x106cb900,384,361,240,&fb)&&fb==0xb46cb900);
+    assert(gf1_diag_live_fb_address(0x1064d000,384,361,240,&fb)&&fb==0xb464d000);
+    assert(gf1_diag_live_fb_address(0x106cb900,384,361,240,&fb)&&fb==0xb46cb900);
+    assert(!gf1_diag_live_fb_address(0x1064d000,360,361,240,&fb));
+    assert(!gf1_diag_live_fb_address(0x1064d000,384,362,240,&fb));
+    assert(!gf1_diag_live_fb_address(0x7464d004,384,361,240,&fb));
     assert(!gf1_diag_fb_address(0x1064d000,360,360,241,&fb));
     assert(!gf1_diag_fb_address(0x1064d000,360,360,240,NULL));
     s.state=0x27; assert(!gf1_diag_format(&s,lines)); assert(gf1_diag_format_raw(&s,lines));

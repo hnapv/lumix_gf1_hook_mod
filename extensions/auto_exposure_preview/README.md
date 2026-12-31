@@ -1,4 +1,4 @@
-# GF1 Film Hook – Auto Exposure Preview (v1.1.0-dev.6.2)
+# GF1 Film Hook – Auto Exposure Preview (v1.1.0-dev.6.3)
 **Research diagnostic SD runtime. This is NOT flashable firmware or an Auto Preview release.**
 
 An independent module for a future derivative of
@@ -9,7 +9,18 @@ builder and flash loader are not changed by this research package.
 ## Smooth Live View direction
 **Priority: preserve normal Live View frame cadence.** The new exposure core calculates a display-only gain from selected versus actual live exposure, without enabling native shutter-speed effect. dev.5 traces the native LCD/EVF control path to hardware display registers and identifies a signed thirds-of-stop meter candidate. No safe display-only GF1 backend has been validated on hardware. See [dev.5 research](docs/display-meter-research.md). See [smooth preview design and feedback research](docs/smooth-preview.md).
 
-## dev.6.2: menu-only diagnostic and isolation
+## dev.6.3: validated framebuffer geometry
+The user's dev.6.2 photos show width 0x0169 (361), height 0x00F0 (240),
+stride 0x180 (384), and both plane-0 pointers 0x1064D000 and 0x106CB900.
+The earlier strict 360-pixel check blocked the panel. dev.6.3 supports
+360/361 and uses only the observed buffer addresses and stride for new
+Live View painting. The small four-line read-only panel is limited to
+normal record UI state 1 and is exclusive with the unchanged Film Hook
+menu. No new gain control, timers, refresh or key behavior. Both first-key
+and flicker issues also occur on upstream v1.0.1 per user report.
+See [visibility and hardware test](docs/diagnostic-visibility.md).
+
+## dev.6.2: prior menu-only diagnostic and isolation
 Hardware photo confirms D61 DIAG loaded, but the separate panel did not appear.
 User reports the original v1.0.1 menu also flickers. The first key may be ignored;
 whether that also occurs in stock v1.0.1 is not yet established. This build
@@ -82,7 +93,7 @@ anchors. No firmware image is bundled.
 
 ## Status
 The portable controller, read-only probe, diagnostic formatter and sixteen
-Python tests pass on a host PC. The full exact-stock verifier passes, including 33 new display / meter anchors. dev.6.2 displays three compact menu-only lines for hardware correlation, reading only traced RAM fields. The host-only calibrated-meter planner passes all 38 in-range third-stop/polarity combinations. The smooth core passes 2,049 EV cases on PC. The
+Python tests pass on a host PC. The full exact-stock verifier passes, including 33 new display / meter anchors. dev.6.3 displays a compact read-only Live View panel and retains the menu geometry diagnostic. The host-only calibrated-meter planner passes all 38 in-range third-stop/polarity combinations. The smooth core passes 2,049 EV cases on PC. The
 native message path is traced into the image-processing mailbox and requested /
 applied state candidates. Source integration into audited upstream v1.0.0
 passes host C syntax checks. The local research host has no AM33 compiler. GitHub Actions now builds the
