@@ -56,8 +56,16 @@ The portable controller, read-only probe, diagnostic formatter and thirteen
 Python tests pass on a host PC. The full exact-stock verifier passes. The
 native message path is traced into the image-processing mailbox and requested /
 applied state candidates. Source integration into audited upstream v1.0.0
-passes host C syntax checks. The AM33 target toolchain is not available in this
-research host, so no target binary or in-camera test is claimed.
+passes host C syntax checks. The local research host has no AM33 compiler. GitHub Actions now builds the
+separate diagnostic-only payload using AM33 GCC 7.3.0; **no in-camera test
+is claimed**.
+
+[Successful diagnostic build, 2026-12-31](https://github.com/hnapv/lumix_gf1_hook_mod/actions/runs/52903145840)
+verified 7,306 bytes (7,274 payload bytes), entry 0x7BD96220, CRC-32 EF132E28,
+FNV-1a 3C86AC80 and SHA-256
+`c0b4c9f650a0eabd4221de807c25d217a28c81f766ac9b741993edc1227f3256`.
+The CI artifact is for diagnostic developer review only, not a flash image or
+an automatic-preview release. It is retained for seven days.
 
 The diagnostic source build is deliberately separate from the normal Film Hook
 build. It does not activate Preview automatically. The actual Auto Preview
