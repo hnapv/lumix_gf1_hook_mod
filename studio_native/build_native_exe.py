@@ -98,23 +98,29 @@ def main():
     ap.add_argument("--looks", default=str(REPO_DIR / "out" / "GF1LOOKS.BIN"))
     ap.add_argument("--gf1", default=None)
     ap.add_argument("--out", default=str(REPO_DIR / "out" / "GF1_Film_Studio.exe"))
+    ap.add_argument("--no-embed", action="store_true",
+                    help="Build clean standalone EXE without embedding any GF1LOOKS.BIN or GF1__122.bin reference")
     args = ap.parse_args()
 
     out_exe = Path(args.out)
     out_exe.parent.mkdir(parents=True, exist_ok=True)
     csc = find_csc()
 
-    looks_bytes = Path(args.looks).read_bytes() if args.looks and os.path.isfile(args.looks) else None
-    gf1_path = Path(args.gf1) if args.gf1 else None
-    if not gf1_path:
-        for cand in [
-            REPO_DIR / "GF1__122.bin",
-            REPO_DIR.parent / "lumix-gf1-firmware-tools-main" / "GF1__122.bin",
-        ]:
-            if cand.is_file():
-                gf1_path = cand
-                break
-    ref_bytes = extract_gf1_ref(gf1_path) if (gf1_path and gf1_path.is_file()) else None
+    looks_bytes = None
+    ref_bytes = None
+    gf1_path = None
+    if not args.no_embed:
+        looks_bytes = Path(args.looks).read_bytes() if args.looks and os.path.isfile(args.looks) else None
+        gf1_path = Path(args.gf1) if args.gf1 else None
+        if not gf1_path:
+            for cand in [
+                REPO_DIR / "GF1__122.bin",
+                REPO_DIR.parent / "lumix-gf1-firmware-tools-main" / "GF1__122.bin",
+            ]:
+                if cand.is_file():
+                    gf1_path = cand
+                    break
+        ref_bytes = extract_gf1_ref(gf1_path) if (gf1_path and gf1_path.is_file()) else None
 
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)

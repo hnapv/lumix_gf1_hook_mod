@@ -8,7 +8,7 @@
   - New installs from stock `GF1__122.bin`: use default `python build_firmware.py GF1__122.bin` (`0x0031`).
   - Existing v1.0.0 International users: run `python build_firmware.py GF1__122.bin --version 1.25 --upd-ver 0x0033` (then copy new `GF1HOOK.BIN` + `GF1LOOKS.BIN`).
   - Existing PTool/JDM users: pass `--upd-ver` higher than your previous flash (e.g. `--jp --upd-ver 0x1012`).
-- **Added Native Offline Windows `GF1_Film_Studio.exe` Source (`studio_native/`):** Edit Tone Curve, Colour Matrix, 12-Sector HSL, import `.cube` LUT / `.xmp` Lightroom presets, Undo/Redo, live Before/After preview, and export `GF1LOOKS.BIN`.
+- **Added Native Offline Windows `GF1_Film_Studio.exe`:** Included directly in this release (both standalone and inside the ZIP). Edit Tone Curve, Colour Matrix, 12-Sector HSL, import `.cube` LUT / `.xmp` Lightroom presets, Undo/Redo, live Before/After preview, and export `GF1LOOKS.BIN`. Place your generated `out/GF1LOOKS.BIN` next to `GF1_Film_Studio.exe` (or click **Open LOOKS.BIN**) to edit all 63 film rolls.
 
 ---
 

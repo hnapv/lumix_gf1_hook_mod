@@ -1272,18 +1272,33 @@ namespace GF1FilmStudio
                 var refB = LoadEmbeddedGz("gf1_ref.json.gz");
                 if (refB != null) Gf1Engine.LoadStdRefJson(Encoding.UTF8.GetString(refB));
                 var lkB = LoadEmbeddedGz("default_looks.bin.gz");
-                var slots = Gf1Engine.ParseLooksBin(lkB);
+                List<Gf1Look> slots;
                 uint crc, fnv;
-                var repack = Gf1Engine.PackLooksBin(slots, out crc, out fnv);
-                if (repack.Length != lkB.Length) throw new Exception("Length mismatch");
-                for (int i = 0; i < lkB.Length; i++) if (repack[i] != lkB[i]) throw new Exception("Byte mismatch at " + i);
+                byte[] repack;
+                if (lkB != null)
+                {
+                    slots = Gf1Engine.ParseLooksBin(lkB);
+                    repack = Gf1Engine.PackLooksBin(slots, out crc, out fnv);
+                    if (repack.Length != lkB.Length) throw new Exception("Length mismatch");
+                    for (int i = 0; i < lkB.Length; i++) if (repack[i] != lkB[i]) throw new Exception("Byte mismatch at " + i);
+                }
+                else
+                {
+                    slots = new List<Gf1Look>();
+                    for (int i = 0; i < Gf1Engine.MAX_SLOTS; i++)
+                        slots.Add(Gf1Engine.MakeNeutralLook(i, "GF1 Lab", "Film Roll " + (i + 1), "FILM", (i + 1).ToString()));
+                    repack = Gf1Engine.PackLooksBin(slots, out crc, out fnv);
+                    var parsed = Gf1Engine.ParseLooksBin(repack);
+                    if (parsed.Count != Gf1Engine.MAX_SLOTS) throw new Exception("Neutral roundtrip mismatch");
+                }
                 using (var bmp = Gf1Engine.GenerateSamplePhoto(320, 200))
                 {
                     var src = Gf1Engine.BitmapToBgra(bmp);
                     var dst = new byte[src.Length];
                     Gf1Engine.RenderPreview(src, dst, bmp.Width, bmp.Height, slots[0], 0.0, 0.5, null);
                 }
-                Console.WriteLine("NATIVE_SELFTEST_OK slots={0} bytes={1} crc32={2:X8} fnv1a={3:X8}", slots.Count, repack.Length, crc, fnv);
+                Console.WriteLine("NATIVE_SELFTEST_OK embedded={0} slots={1} bytes={2} crc32={3:X8} fnv1a={4:X8}",
+                    lkB != null ? "yes" : "no", slots.Count, repack.Length, crc, fnv);
                 return;
             }
             Application.EnableVisualStyles();
