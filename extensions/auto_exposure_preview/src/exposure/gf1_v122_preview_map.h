@@ -61,5 +61,16 @@
 #define GF1_AP_M_ASSIST_RAW_ADDR       0x7412E881u /* u8 */
 #define GF1_AP_FB_FIELD_COUNT          7u
 
+/* dev.5: separate exposure-feedback block and display driver shadows.
+ * Signed thirds-of-stop meter candidate (polarity / freshness unverified).
+ * The LCD controls are raw RAM mirrors; never read or write MMIO here. */
+#define GF1_AP_METER_FEEDBACK_ADDR      0x74132BB4u /* u16, sign-extended i8 */
+#define GF1_AP_METER_UI_ADDR            0x7412E87Cu /* u8 */
+#define GF1_AP_LCD_BRIGHTNESS_ADDR      0x7400BCC6u /* u16, menu index */
+#define GF1_AP_LCD_CONTRAST_ADDR        0x7400BCF4u /* u16, menu index */
+#define GF1_AP_OUTPUT_ROUTE_ADDR        0x7412C340u /* u8 */
+#define GF1_AP_OUTPUT_CONTRAST_ADDR     0x742BC790u /* u32 shadow */
+#define GF1_AP_OUTPUT_BRIGHTNESS_ADDR   0x742BC7ECu /* u32 shadow */
+
 /* Static evidence only: no address is authorized for writes or calls. */
 #endif

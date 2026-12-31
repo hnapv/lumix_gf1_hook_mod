@@ -28,6 +28,17 @@ static bool valid_apex(gf1_smooth_apex a) {
            a.sv_q8 >= 0 && a.sv_q8 <= 24 * 256;
 }
 
+static gf1_smooth_plan plan_for_delta(int32_t delta) {
+    gf1_smooth_plan p;
+    if (delta > GF1_SMOOTH_MAX_EV_Q8) delta = GF1_SMOOTH_MAX_EV_Q8;
+    if (delta < -GF1_SMOOTH_MAX_EV_Q8) delta = -GF1_SMOOTH_MAX_EV_Q8;
+    p.active = true;
+    p.delta_ev_q8 = (int16_t)delta;
+    p.linear_gain_q12 = gain_q12(delta * 2);
+    p.encoded_gain_q12 = gain_q12(delta);
+    return p;
+}
+
 gf1_smooth_plan gf1_smooth_make_plan(const gf1_smooth_sample *s) {
     gf1_smooth_plan p = {false, 0, GF1_SMOOTH_Q12_ONE, GF1_SMOOTH_Q12_ONE};
     int32_t delta;
@@ -40,13 +51,26 @@ gf1_smooth_plan gf1_smooth_make_plan(const gf1_smooth_sample *s) {
     delta = (int32_t)s->capture.sv_q8 - s->live.sv_q8
           - ((int32_t)s->capture.av_q8 - s->live.av_q8)
           - ((int32_t)s->capture.tv_q8 - s->live.tv_q8);
-    if (delta > GF1_SMOOTH_MAX_EV_Q8) delta = GF1_SMOOTH_MAX_EV_Q8;
-    if (delta < -GF1_SMOOTH_MAX_EV_Q8) delta = -GF1_SMOOTH_MAX_EV_Q8;
-    p.active = true;
-    p.delta_ev_q8 = (int16_t)delta;
-    p.linear_gain_q12 = gain_q12(delta * 2);
-    p.encoded_gain_q12 = gain_q12(delta);
-    return p;
+    return plan_for_delta(delta);
+}
+
+gf1_smooth_plan gf1_smooth_meter_plan(const gf1_smooth_meter_sample *s) {
+    gf1_smooth_plan p = {false, 0, GF1_SMOOTH_Q12_ONE, GF1_SMOOTH_Q12_ONE};
+    int32_t thirds, delta;
+    if (!s || s->flags != GF1_SMOOTH_REQUIRED ||
+        s->reference_age_ms > GF1_SMOOTH_MAX_REFERENCE_AGE_MS ||
+        (s->polarity != GF1_METER_POSITIVE_BRIGHTENS &&
+         s->polarity != GF1_METER_POSITIVE_DARKENS)) return p;
+    /* Accept only sign-extended, in-range signed meter values; reject
+     * stale/raw producer-UI disagreement, unsigned zero-extended negatives,
+     * sentinel values, and out-of-scale results. Equal is not proof of age. */
+    thirds = s->meter_feedback_raw;
+    if (thirds >= 32768) thirds -= 65536;
+    if (thirds < -9 || thirds > 9 ||
+        (uint8_t)s->meter_feedback_raw != s->meter_ui_raw) return p;
+    delta = thirds * (int32_t)s->polarity * 256;
+    delta = (delta >= 0 ? delta + 1 : delta - 1) / 3;
+    return plan_for_delta(delta);
 }
 
 bool gf1_smooth_plan_changed(const gf1_smooth_plan *previous,

@@ -7,6 +7,9 @@ typedef struct {
     uint32_t state, app, isp_req, isp_applied, isp_pipeline;
     uint16_t av,tv,flags;
     uint16_t fb[GF1_AP_FB_FIELD_COUNT];
+    uint32_t contrast,brightness;
+    uint16_t meter;
+    bool display_torn;
     unsigned count;
     bool torn, fb_torn, fail;
 } memory;
@@ -24,7 +27,7 @@ static bool read_mem(void *p,uint32_t addr,uint8_t *out,size_t n){
     case GF1_AP_SHOOTING_MODE_CANDIDATE: value=m->mode;break;
     case GF1_AP_SHOOTING_SUBMODE_ADDR: value=0;break;
     case GF1_AP_MOVIE_FLAG_CANDIDATE: value=m->movie;break;
-    case GF1_AP_ISO_CODE_CANDIDATE: value=m->iso+(m->torn && m->count>24);break;
+    case GF1_AP_ISO_CODE_CANDIDATE: value=m->iso+(m->torn && m->count>30);break;
     case GF1_AP_AV_CODE_ADDR: value=m->av;break;
     case GF1_AP_TV_CODE_ADDR: value=m->tv;break;
     case GF1_AP_PREVIEW_FLAGS_ADDR: value=m->flags;break;
@@ -36,10 +39,17 @@ static bool read_mem(void *p,uint32_t addr,uint8_t *out,size_t n){
     case GF1_AP_FB_8E_ADDR: value=m->fb[0];break;
     case GF1_AP_FB_90_ADDR: value=m->fb[1];break;
     case GF1_AP_FB_92_ADDR: value=m->fb[2];break;
-    case GF1_AP_FB_94_ADDR: value=m->fb[3]+(m->fb_torn && m->count>24);break;
+    case GF1_AP_FB_94_ADDR: value=m->fb[3]+(m->fb_torn && m->count>30);break;
     case GF1_AP_FB_96_ADDR: value=m->fb[4];break;
     case GF1_AP_FB_9A_ADDR: value=m->fb[5];break;
     case GF1_AP_FB_A4_ADDR: value=m->fb[6];break;
+    case GF1_AP_METER_FEEDBACK_ADDR: value=m->meter;break;
+    case GF1_AP_METER_UI_ADDR: value=m->meter&255;break;
+    case GF1_AP_LCD_BRIGHTNESS_ADDR: value=3;break;
+    case GF1_AP_LCD_CONTRAST_ADDR: value=3;break;
+    case GF1_AP_OUTPUT_ROUTE_ADDR: value=1;break;
+    case GF1_AP_OUTPUT_CONTRAST_ADDR: value=m->contrast+(m->display_torn && m->count>31);break;
+    case GF1_AP_OUTPUT_BRIGHTNESS_ADDR: value=m->brightness;break;
     default:return false;
     }
     if(n!=1 && n!=2 && n!=4) return false;
@@ -64,6 +74,13 @@ int main(void){
     m.fb_torn=true;m.count=0;
     assert(!gf1_probe_capture(read_mem,&m,&s) && s.feedback[3]==0x1234);
     m.fb_torn=false;
+    m.meter=0xfffd;m.contrast=80;m.brightness=0x1ff;
+    assert(gf1_probe_capture(read_mem,&m,&s));
+    assert(s.meter_feedback_raw==0xfffd && s.meter_ui_raw==0xfd &&
+           s.output_contrast_raw==80 && s.output_brightness_raw==0x1ff);
+    m.display_torn=true;m.count=0;
+    assert(!gf1_probe_capture(read_mem,&m,&s) && s.output_contrast_raw==80);
+    m.display_torn=false;
     m.state=0x101;
     assert(gf1_probe_capture(read_mem,&m,&s) && !gf1_probe_candidate_manual(&s));
     m.state=1;m.app=2;

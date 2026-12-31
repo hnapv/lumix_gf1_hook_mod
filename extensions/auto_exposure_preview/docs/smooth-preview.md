@@ -1,4 +1,6 @@
-# Smooth Live View research (v1.1.0-dev.4)
+# Smooth Live View research (v1.1.0-dev.5)
+
+**Update:** [dev.5 display and meter research](display-meter-research.md) identifies a more specific signed thirds-of-stop meter candidate and native display-control register path. The historical dev.4 feedback notes below remain for reference.
 
 **Design and diagnostic, not a working camera feature or a flashable release.**
 
@@ -83,7 +85,7 @@ does not mean the displayed brightness or color will be within 0.4%.
 1. Using the diagnostic-only SD payload after review on an already-compatible
    Film Hook installation, record M at a fixed composition and fixed light;
    separately sweep ISO, Tv and Av exactly one stop. Include physical settings,
-   stock exposure scale and raw six lines in the footage. Then hold all settings
+   stock exposure scale and raw eight lines in the footage. Then hold all settings
    fixed and change light/composition. Observe which raw fields track settings
    vs scene/meter changes. Repeat in A/S, native Preview off/on and AF.
 2. Decode the units and actual live source gain, locate a display-exclusive

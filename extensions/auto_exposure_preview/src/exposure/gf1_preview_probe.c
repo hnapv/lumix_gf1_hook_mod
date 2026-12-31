@@ -43,11 +43,22 @@ static bool read_once(gf1_probe_read read, void *p, gf1_probe_snapshot *s) {
         !read(p,GF1_AP_M_ASSIST_RAW_ADDR,&s->m_assist_raw,1)) return false;
     for (unsigned i=0;i<GF1_AP_FB_FIELD_COUNT;++i)
         if (!read16(read,p,feedback_addresses[i],&s->feedback[i])) return false;
-    return true;
+    return read16(read,p,GF1_AP_METER_FEEDBACK_ADDR,&s->meter_feedback_raw) &&
+      read(p,GF1_AP_METER_UI_ADDR,&s->meter_ui_raw,1) &&
+      read16(read,p,GF1_AP_LCD_BRIGHTNESS_ADDR,&s->lcd_brightness_raw) &&
+      read16(read,p,GF1_AP_LCD_CONTRAST_ADDR,&s->lcd_contrast_raw) &&
+      read(p,GF1_AP_OUTPUT_ROUTE_ADDR,&s->output_route_raw,1) &&
+      read32(read,p,GF1_AP_OUTPUT_CONTRAST_ADDR,&s->output_contrast_raw) &&
+      read32(read,p,GF1_AP_OUTPUT_BRIGHTNESS_ADDR,&s->output_brightness_raw);
 }
 
 static bool equal(const gf1_probe_snapshot *a,const gf1_probe_snapshot *b) {
-    if (a->feedback_valid_raw!=b->feedback_valid_raw || a->m_assist_raw!=b->m_assist_raw)
+    if (a->meter_feedback_raw!=b->meter_feedback_raw || a->meter_ui_raw!=b->meter_ui_raw ||
+        a->lcd_brightness_raw!=b->lcd_brightness_raw || a->lcd_contrast_raw!=b->lcd_contrast_raw ||
+        a->output_route_raw!=b->output_route_raw ||
+        a->output_contrast_raw!=b->output_contrast_raw ||
+        a->output_brightness_raw!=b->output_brightness_raw ||
+        a->feedback_valid_raw!=b->feedback_valid_raw || a->m_assist_raw!=b->m_assist_raw)
         return false;
     for (unsigned i=0;i<GF1_AP_FB_FIELD_COUNT;++i)
         if (a->feedback[i]!=b->feedback[i]) return false;
@@ -80,6 +91,10 @@ bool gf1_probe_capture(gf1_probe_read read, void *p, gf1_probe_snapshot *out) {
     out->exposure.aperture_code=b.exposure.aperture_code;
     out->feedback_valid_raw=b.feedback_valid_raw;
     out->m_assist_raw=b.m_assist_raw;
+    out->meter_feedback_raw=b.meter_feedback_raw; out->meter_ui_raw=b.meter_ui_raw;
+    out->lcd_brightness_raw=b.lcd_brightness_raw; out->lcd_contrast_raw=b.lcd_contrast_raw;
+    out->output_route_raw=b.output_route_raw;
+    out->output_contrast_raw=b.output_contrast_raw; out->output_brightness_raw=b.output_brightness_raw;
     for (unsigned i=0;i<GF1_AP_FB_FIELD_COUNT;++i) out->feedback[i]=b.feedback[i];
     return true;
 }

@@ -38,5 +38,12 @@ bool gf1_diag_format(const gf1_probe_snapshot *s,char lines[GF1_DIAG_LINES][GF1_
     p=literal(p," 96 ");p=hex(p,s->feedback[4],4);
     p=literal(p," 9A ");p=hex(p,s->feedback[5],4);
     p=literal(p," A4 ");*hex(p,s->feedback[6],4)=0;
+    p=literal(lines[6],"METER ");p=hex(p,s->meter_feedback_raw,4);
+    p=literal(p," UI ");p=hex(p,s->meter_ui_raw,2);
+    p=literal(p," BR ");p=hex(p,s->lcd_brightness_raw,4);
+    p=literal(p," CT ");*hex(p,s->lcd_contrast_raw,4)=0;
+    p=literal(lines[7],"OUT ");p=hex(p,s->output_route_raw,2);
+    p=literal(p," G ");p=hex(p,s->output_contrast_raw,8);
+    p=literal(p," B ");*hex(p,s->output_brightness_raw,8)=0;
     return true;
 }

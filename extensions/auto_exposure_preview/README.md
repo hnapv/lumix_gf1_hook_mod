@@ -1,4 +1,4 @@
-# GF1 Film Hook – Auto Exposure Preview (v1.1.0-dev.4)
+# GF1 Film Hook – Auto Exposure Preview (v1.1.0-dev.5)
 **Research preview / source only. This is NOT installable firmware.**
 
 An independent module for a future derivative of
@@ -7,7 +7,7 @@ The original project's 63 film recipes, Japanese language patch, restoration
 builder and flash loader are not changed by this research package.
 
 ## Smooth Live View direction
-**Priority: preserve normal Live View frame cadence.** The new exposure core calculates a display-only gain from selected versus actual live exposure, without enabling native shutter-speed effect. No display-only GF1 backend has been verified yet. See [smooth preview design and feedback research](docs/smooth-preview.md).
+**Priority: preserve normal Live View frame cadence.** The new exposure core calculates a display-only gain from selected versus actual live exposure, without enabling native shutter-speed effect. dev.5 traces the native LCD/EVF control path to hardware display registers and identifies a signed thirds-of-stop meter candidate. No safe display-only GF1 backend has been validated on hardware. See [dev.5 research](docs/display-meter-research.md). See [smooth preview design and feedback research](docs/smooth-preview.md).
 
 ## Intended behavior
 - Auto exposure simulation in still-photo M mode; changes to ISO, Tv, Av update
@@ -56,8 +56,8 @@ checks the Live View and Q.MENU handler pointers, physical key dispatch and six 
 anchors. No firmware image is bundled.
 
 ## Status
-The portable controller, read-only probe, diagnostic formatter and fourteen
-Python tests pass on a host PC. The full exact-stock verifier passes, including 18 new image-task-to-UI feedback anchors. The diagnostic now displays six raw lines for hardware correlation. The smooth core passes 2,049 EV cases on PC. The
+The portable controller, read-only probe, diagnostic formatter and fifteen
+Python tests pass on a host PC. The full exact-stock verifier passes, including 33 new display / meter anchors. The diagnostic now displays eight raw lines for hardware correlation, reading only traced RAM fields. The host-only calibrated-meter planner passes all 38 in-range third-stop/polarity combinations. The smooth core passes 2,049 EV cases on PC. The
 native message path is traced into the image-processing mailbox and requested /
 applied state candidates. Source integration into audited upstream v1.0.0
 passes host C syntax checks. The local research host has no AM33 compiler. GitHub Actions now builds the
@@ -72,6 +72,8 @@ FNV-1a 3C86AC80 and SHA-256
 `c0b4c9f650a0eabd4221de807c25d217a28c81f766ac9b741993edc1227f3256`.
 The CI artifact is for diagnostic developer review only, not a flash image or
 an automatic-preview release. It is retained for seven days.
+
+The dev.5 build remains diagnostic-only; the meter planner has no camera backend and is not linked into the runtime. The diagnostic reads display-driver RAM shadows rather than touching MMIO.
 
 The diagnostic source build is deliberately separate from the normal Film Hook
 build. It does not activate Preview automatically. The actual Auto Preview

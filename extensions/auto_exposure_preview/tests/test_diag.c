@@ -10,6 +10,8 @@ int main(void){
       .submode=0,.movie_flag=0,.preview_flags=0x40,.preview_submode=1,
       .preview_indicator=2,.preview_cmd_active=1,.exposure={5,0xfedc,0x1234},
       .feedback_valid_raw=1, .m_assist_raw=1, .feedback={0,1,2,3,4,5,6},
+      .meter_feedback_raw=0xfffd,.meter_ui_raw=0xfd,.lcd_brightness_raw=3,
+      .lcd_contrast_raw=3,.output_route_raw=1,.output_contrast_raw=80,.output_brightness_raw=0x1ff,
       .isp_requested=2,.isp_applied=1,.isp_pipeline=0x12345678};
     char lines[GF1_DIAG_LINES][GF1_DIAG_COLS+1];
     assert(gf1_diag_format(&s,lines));
@@ -19,6 +21,13 @@ int main(void){
     assert(!strcmp(lines[3],"REQ 00000002 AP 00000001 PIPE 12345678"));
     assert(!strcmp(lines[4],"FB 00000001 AM 01 8E 0000 90 0001"));
     assert(!strcmp(lines[5],"92 0002 94 0003 96 0004 9A 0005 A4 0006"));
+    assert(!strcmp(lines[6],"METER FFFD UI FD BR 0003 CT 0003"));
+    assert(!strcmp(lines[7],"OUT 01 G 00000050 B 000001FF"));
+    assert(gf1_diag_allowed_read(GF1_AP_METER_FEEDBACK_ADDR,2));
+    assert(gf1_diag_allowed_read(GF1_AP_OUTPUT_CONTRAST_ADDR,4));
+    assert(!gf1_diag_allowed_read(GF1_AP_OUTPUT_CONTRAST_ADDR,2));
+    assert(!gf1_diag_allowed_read(0x9c000f10u,2)); /* no MMIO */
+    assert(!gf1_diag_allowed_read(0x9c000f18u,2));
     assert(gf1_diag_allowed_read(GF1_AP_FB_VALID_RAW_ADDR,4));
     assert(gf1_diag_allowed_read(GF1_AP_FB_94_ADDR,2));
     assert(!gf1_diag_allowed_read(GF1_AP_FB_94_ADDR,4));

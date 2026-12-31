@@ -5,6 +5,10 @@ from inspect_stock import decode_frame, inspect_image, SIZE, FLASH_PTR0, WORDS, 
 
 from inspect_stock import inspect_smooth_feedback, SMOOTH_FLASH_CALLS, SMOOTH_OVERLAY_CALLS, SMOOTH_FLASH_ANCHORS, SMOOTH_OVERLAY_ANCHORS
 
+from inspect_stock import (inspect_display_meter, DISPLAY_FLASH_CALLS, DISPLAY_OVERLAY_CALLS,
+                           DISPLAY_FLASH_ANCHORS, DISPLAY_OVERLAY_ANCHORS,
+                           DISPLAY_FLASH_BYTES, DISPLAY_OVERLAY_BYTES)
+
 def frame_test(data):
     sums = [0]*16
     out = bytearray()
@@ -109,5 +113,25 @@ class TestInspection(unittest.TestCase):
         for off in [0x1D437,0x1D3D2,0x510000+0x4697C,0x510000+0x46A98]:
             image[off]^=1
             with self.assertRaises(ValueError): inspect_smooth_feedback(image)
+            image[off]^=1
+    def test_display_meter(self):
+        image=bytearray(SIZE)
+        for base,offset,calls,anchors,checks in (
+            (FLASH_BASE,0,DISPLAY_FLASH_CALLS,DISPLAY_FLASH_ANCHORS,DISPLAY_FLASH_BYTES),
+            (0x7BC00000,0x510000,DISPLAY_OVERLAY_CALLS,DISPLAY_OVERLAY_ANCHORS,DISPLAY_OVERLAY_BYTES)):
+            for pc,dest in calls.items():
+                off=offset+pc-base
+                image[off]=0xDD
+                struct.pack_into("<i",image,off+1,dest-pc)
+            for pc,anchor in anchors.items():
+                struct.pack_into("<HI",image,offset+pc-base,*anchor)
+            for pc,expected in checks.items():
+                off=offset+pc-base
+                image[off:off+len(expected)]=expected
+        self.assertEqual(inspect_display_meter(image)["clipped_stock_range"],[-9,9])
+        for off in (0x17EB4,0x107F13,0x194ACB,0x510000+0x600BF,
+                    0x510000+0x5ED96,0x510000+0x4AF18):
+            image[off]^=1
+            with self.assertRaises(ValueError): inspect_display_meter(image)
             image[off]^=1
 if __name__=="__main__": unittest.main()

@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 static gf1_smooth_sample baseline(void) {
     gf1_smooth_sample s = {{3*256, 6*256, 5*256}, {3*256, 6*256, 5*256},
@@ -86,6 +87,31 @@ int main(void) {
     p = gf1_smooth_make_plan(NULL);
     gf1_smooth_luma_lut(&p, false, lut);
     for (i = 0; i < 256; ++i) assert(lut[i] == i);
+    /* Static meter-candidate adapter: calibration and freshness required. */
+    gf1_smooth_meter_sample meter = {GF1_SMOOTH_REQUIRED, 10, 3, 3,
+                                     GF1_METER_UNCALIBRATED};
+    identity(gf1_smooth_meter_plan(&meter));
+    meter.polarity = GF1_METER_POSITIVE_BRIGHTENS;
+    for (int sign = -1; sign <= 1; sign += 2) {
+        meter.polarity = (gf1_smooth_meter_polarity)sign;
+        for (int third = -9; third <= 9; ++third) {
+            meter.meter_feedback_raw = (uint16_t)third;
+            meter.meter_ui_raw = (uint8_t)third;
+            p = gf1_smooth_meter_plan(&meter);
+            assert(p.active && abs(p.delta_ev_q8 - third*sign*256/3) <= 1);
+            assert(fabs(p.linear_gain_q12 / (4096.0 * pow(2.0, third*sign/3.0)) - 1) < 0.005);
+        }
+    }
+    meter.meter_feedback_raw=0x00fd;meter.meter_ui_raw=0xfd;
+    identity(gf1_smooth_meter_plan(&meter));
+    meter.meter_feedback_raw=0xfffd;meter.meter_ui_raw=0xfd;
+    assert(gf1_smooth_meter_plan(&meter).delta_ev_q8 == -256);
+    meter.meter_ui_raw=0xfa;identity(gf1_smooth_meter_plan(&meter));
+    meter.meter_ui_raw=0xfd;meter.reference_age_ms=251;
+    identity(gf1_smooth_meter_plan(&meter));
+    meter.reference_age_ms=10;meter.flags &= ~GF1_SMOOTH_DISPLAY_ONLY_PROVEN;
+    identity(gf1_smooth_meter_plan(&meter));
+    identity(gf1_smooth_meter_plan(NULL));
     puts("smooth exposure: 2049 EV cases, both LUT domains, guards and transitions passed");
     return 0;
 }

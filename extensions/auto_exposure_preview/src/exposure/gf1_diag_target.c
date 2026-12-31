@@ -12,6 +12,8 @@ bool gf1_diag_allowed_read(uint32_t a,size_t n) {
     case GF1_AP_ISP_REQUESTED_ADDR:
     case GF1_AP_ISP_APPLIED_ADDR:
     case GF1_AP_ISP_PIPELINE_ADDR:
+    case GF1_AP_OUTPUT_CONTRAST_ADDR:
+    case GF1_AP_OUTPUT_BRIGHTNESS_ADDR:
     case GF1_AP_FB_VALID_RAW_ADDR: return n==4u;
     case GF1_AP_AV_CODE_ADDR:
     case GF1_AP_TV_CODE_ADDR:
@@ -22,6 +24,9 @@ bool gf1_diag_allowed_read(uint32_t a,size_t n) {
     case GF1_AP_FB_94_ADDR:
     case GF1_AP_FB_96_ADDR:
     case GF1_AP_FB_9A_ADDR:
+    case GF1_AP_METER_FEEDBACK_ADDR:
+    case GF1_AP_LCD_BRIGHTNESS_ADDR:
+    case GF1_AP_LCD_CONTRAST_ADDR:
     case GF1_AP_FB_A4_ADDR: return n==2u;
     case GF1_AP_SHOOTING_MODE_CANDIDATE:
     case GF1_AP_SHOOTING_SUBMODE_ADDR:
@@ -30,6 +35,8 @@ bool gf1_diag_allowed_read(uint32_t a,size_t n) {
     case GF1_AP_PREVIEW_TV_MODE_ADDR:
     case GF1_AP_PREVIEW_INDICATOR_ADDR:
     case GF1_AP_PREVIEW_CMD_ACTIVE_ADDR:
+    case GF1_AP_METER_UI_ADDR:
+    case GF1_AP_OUTPUT_ROUTE_ADDR:
     case GF1_AP_M_ASSIST_RAW_ADDR: return n==1u;
     default:return false;
     }

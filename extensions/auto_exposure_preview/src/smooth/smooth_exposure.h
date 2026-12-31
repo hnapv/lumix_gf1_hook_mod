@@ -45,6 +45,24 @@ typedef struct {
  * semantics and exclusive access to an LCD/EVF display stage. */
 gf1_smooth_plan gf1_smooth_make_plan(const gf1_smooth_sample *sample);
 
+/* The display-side meter candidate is a signed value in 1/3-stop units.
+ * Polarity remains UNVERIFIED in actual GF1 hardware; require explicitly
+ * calibrated sign plus valid matching UI/producer values, and a fresh
+ * reference with DISPLAY_ONLY_PROVEN. Never use the clipped meter as a
+ * precise exposure beyond +/-3 EV. Not connected to hardware. */
+typedef enum {
+    GF1_METER_UNCALIBRATED = 0,
+    GF1_METER_POSITIVE_BRIGHTENS = 1,
+    GF1_METER_POSITIVE_DARKENS = -1
+} gf1_smooth_meter_polarity;
+typedef struct {
+    uint32_t flags, reference_age_ms;
+    uint16_t meter_feedback_raw;
+    uint8_t meter_ui_raw;
+    gf1_smooth_meter_polarity polarity;
+} gf1_smooth_meter_sample;
+gf1_smooth_plan gf1_smooth_meter_plan(const gf1_smooth_meter_sample *sample);
+
 /* Detect changed output; not an applied-state tracker. Future backend
  * must only mark the plan applied after an acknowledged safe commit. */
 bool gf1_smooth_plan_changed(const gf1_smooth_plan *previous,

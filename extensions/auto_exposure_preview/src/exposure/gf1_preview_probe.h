@@ -20,7 +20,9 @@ typedef struct {
     uint16_t preview_flags;
     uint32_t feedback_valid_raw;
     uint16_t feedback[GF1_AP_FB_FIELD_COUNT];
-    uint8_t m_assist_raw;
+    uint8_t m_assist_raw, meter_ui_raw, output_route_raw;
+    uint16_t meter_feedback_raw, lcd_brightness_raw, lcd_contrast_raw;
+    uint32_t output_contrast_raw, output_brightness_raw;
     ap_exposure exposure;
 } gf1_probe_snapshot;
 

@@ -201,6 +201,62 @@ def inspect_smooth_feedback(image):
         "status":"feedback transport verified statically; EV interpretation, source age and display-only gain unresolved",
     }
 
+# Second feedback block (0x400 update) and existing display adjustment path.
+# This verifies native stores/destinations but never accesses a running device.
+DISPLAY_FLASH_CALLS = {
+    0x40029FCA:0x4002499C, 0x400249BC:0x4010855D,
+    0x40107B0B:0x40107E7A, 0x40107F13:0x40194A40,
+    0x40107F52:0x7BCACF38, 0x40194A35:0x40194AA6,
+}
+DISPLAY_FLASH_ANCHORS = {
+    0x40017EB4:(0xACFC,0x74132BB4), 0x40017EC5:(0x82FC,0x7412E87C),
+    0x40107E23:(0xAEFC,0x7400BCF4), 0x40107ECD:(0xACFC,0x7400BCC6),
+    0x40107F07:(0x81FC,0x742BC7EC),
+    0x40194A4E:(0x83FC,0x9C000F18), 0x40194ACB:(0x83FC,0x9C000F10),
+}
+DISPLAY_OVERLAY_CALLS = {
+    0x7BC600BF:0x7BC5ED4D, 0x7BC600E8:0x7BC5ED92,
+    0x7BC60932:0x7BC5ED4D, 0x7BC469AD:0x7BC46F54,
+    0x7BC46AB5:0x7BC46F54, 0x7BCACF45:0x40194A35,
+}
+DISPLAY_OVERLAY_ANCHORS = {
+    0x7BC600C4:(0x82FC,0x74275DBE), 0x7BC59CD8:(0xA9FC,0x74275DBE),
+    0x7BC59CDF:(0x87FC,0x74275DF6), 0x7BC4AF0F:(0xACFC,0x74275DF6),
+    0x7BC4AF18:(0x83FC,0x74276F18), 0x7BC46AAD:(0xDDFC,0x74275434),
+    0x7BCACF39:(0x81FC,0x742BC790), 0x7BCACD20:(0xA8FC,0x7412C340),
+}
+DISPLAY_FLASH_BYTES = {
+    0x40107E5A:bytes((0xA5,104)), 0x40107E62:bytes((0xA5,56)),
+}
+DISPLAY_OVERLAY_BYTES = {
+    0x7BC5ED87:bytes((0x2D,0,1)), # divisor 256
+    0x7BC5ED96:bytes((0xA5,9)), 0x7BC5EDA1:bytes((0xA5,0xF7)),
+    0x7BC6093B:bytes((0x85,3)), # inverse conversion divides by 3
+}
+
+def inspect_display_meter(image):
+    if len(image) != SIZE: raise ValueError("incorrect unpacked image size")
+    overlay=image[0x510000:0x6AB900]
+    for buf,base,calls,anchors,checks in (
+        (image,FLASH_BASE,DISPLAY_FLASH_CALLS,DISPLAY_FLASH_ANCHORS,DISPLAY_FLASH_BYTES),
+        (overlay,0x7BC00000,DISPLAY_OVERLAY_CALLS,DISPLAY_OVERLAY_ANCHORS,DISPLAY_OVERLAY_BYTES)):
+        for pc,dest in calls.items():
+            if call_target(buf,pc,base)!=dest: raise ValueError(f"display/meter call mismatch {pc:#x}")
+        for pc,expected in anchors.items():
+            if struct.unpack_from("<HI",buf,pc-base)!=expected:
+                raise ValueError(f"display/meter operand mismatch {pc:#x}")
+        for pc,expected in checks.items():
+            if buf[pc-base:pc-base+len(expected)]!=expected:
+                raise ValueError(f"display/meter arithmetic anchor mismatch {pc:#x}")
+    return {
+        "meter_feedback":"0x74132BB4", "meter_ui":"0x7412E87C",
+        "meter_unit_candidate":"signed thirds-of-stop", "clipped_stock_range":[-9,9],
+        "output_contrast_shadow":"0x742BC790", "output_brightness_shadow":"0x742BC7EC",
+        "stock_lcd_contrast_limits":[56,104],
+        "status":"static path to display control registers verified; polarity, exclusivity, response and safe write sequencing unverified",
+    }
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("firmware",type=Path)
@@ -218,6 +274,7 @@ def main():
                       "exposure":inspect_exposure(image),
                       "isp":inspect_isp(image),
                       "smooth_feedback":inspect_smooth_feedback(image),
+                      "display_meter":inspect_display_meter(image),
                       "status":"static tables and preview call sites verified; native adapter still unverified"},
                      indent=2))
 if __name__ == "__main__":
