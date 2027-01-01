@@ -211,3 +211,55 @@ M5F means fallback. Host tests exercise mode 1, matched/mismatched
 output channels, unsupported mode, pending, no-rotate callback,
 native and forced rotations, exact original pixels, and patch guards.
 No real-camera latency guarantee or full flicker-fix claim.
+
+## M6: real-camera histogram isolation; no bank policy
+
+User's 8540.mp4 shows M5F at 0.324 s, film 01 at 0.633 s,
+M5D on OFF at 1.633 s, M5F on OFF at 1.967 s. User confirms input
+remains smooth but the original right-side flicker persists. Crucially,
+with Histogram disabled in the Custom menu, **the flicker disappears**.
+This A/B result points to native histogram redraw conflict instead of
+a general bank-selection or input problem. Do not force bank modes.
+Return to the M2 efficient renderer and input handling.
+
+### Native display-only hook evidence (GF1 1.22)
+4007838A..40078895 is the 64-bin native Histogram renderer: reads
+64 u8 bins (4007863C..40078657), calculates position and bounds
+(4007842C..40078478), and renders border/background and per-column
+bars (40078708..40078893). The user-visible yellow graph occupies
+the same right/lower area as Film Hook. It draws using:
+- rectangle primitive 7BC47D51 (six bytes F8 93 18 F8 B8 34;
+  resume 7BC47D57, native RET [D2,D3,A2,A3],44)
+- histogram frame primitive 7BC47F08 (six bytes F8 93 0C F8 B8 28;
+  resume 7BC47F0E, native RET [D2,D3,A2,A3],32)
+- bitmap/icon primitive 7BC4840B (eight bytes F1 D2 F8 9B 1E F8 97 1C;
+  resume 7BC48413, native RET [D2,D3,A2,A3],52)
+
+Direct call sites from 4007838A are respectively
+400786CF, 40078782, 4007879C, 400787B0, 400787CB, 40078865, 4007887B;
+400786A4, 40078708, 40078722, 40078737, 40078750, 4007882A, 40078841;
+4007852C, 4007857B, 400785D4, 40078621.
+Each has an in-range return PC and the same CALL register mask and
+frame size as the native epilogue. No other direct call to 7BC47F08
+was found in the audited binary. Other rectangle/icon callers must pass.
+
+Panasonic MN1030/MN103S Series Instruction Manual, sections on CALL,
+RET/RETF and usage 3.9, confirms CALL places the return PC in MDR.
+The guard first saves D0 and uses two instructions before reading MDR.
+MDR is never changed; RETF restores the original frame (44,32,52).
+Guard requires return PC >= 4007838A and < 40078896, hook_open==1
+at 7BD9200C, UI state 27h and app mode 1. When allowed, D0 and SP are
+restored and the original complete first instructions replayed,
+then resume native code. When blocked, only a private initialized
+module byte is set and original return frame restored; native
+Histogram setting and metering values untouched. Probe doesn't
+suppress unrelated histogram code paths (e.g. playback RGB histogram).
+
+Install fails closed unless all four exact native signatures match.
+No body flash modifications, no native bank flags or extra copies.
+Input and OSD pixels tested against M2/stock reference in 128 cases;
+verify all four patch widths, marker latching and reset. Unit tests
+do not execute physical AM33 behavior, so inspect cross-compiled
+assembly and test on camera. On exit the normal M2 UI restore
+requests native redraw; the guard automatically stops blocking.
+Actual return of Histogram and absence of flicker need confirmation.
