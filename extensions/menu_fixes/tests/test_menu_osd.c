@@ -16,11 +16,7 @@ const gf1_look_rec_t *colour_get_slot(int i){return i>=0 && i<63?&records[i]:0;}
 uint16_t fw_osd_get_width(void){return w;}
 uint16_t fw_osd_get_height(void){return h;}
 uint32_t fw_osd_get_stride(void){return stride_value;}
-uint32_t fw_osd_get_fb(uint32_t i,uint32_t plane){
-    assert(i<=1 && plane==0);
-    if (!i) return raw_fb;
-    return raw_fb==0x1064D000 ? 0x106CB900 : raw_fb==0x106CB900 ? 0x1064D000 : 0;
-}
+uint32_t fw_osd_get_fb(uint32_t i,uint32_t plane){assert(i==0 && plane==0);return raw_fb;}
 uint32_t fw_cache_sync_hw(int n){(void)n;return 0;}
 void fw_osd_refresh(void){refreshes++;}
 void osd_flip_hook_trampoline(void){}
@@ -39,7 +35,7 @@ int main(int argc,char **argv){
         f=fopen(argv[2],"rb");assert(f);
         assert(fread((void*)(uintptr_t)0x40000000,0x800000,1,f)==1);fclose(f);
     } else map_region(0x40395000,0x3000);
-    map_region(0x74121000,0x1000);map_region(0x7412a000,0x1000);map_region(0x7bd92000,0x1000);
+    map_region(0x74121000,0x1000);map_region(0x7412A000,0x1000);map_region(0x7bd92000,0x1000);
     map_region(0xB464D000,0x18000);map_region(0xB46CB000,0x18000);
     /* Synthetic native-style font bitmap table: no Panasonic assets in CI. */
     uint32_t *font=(uint32_t *)(uintptr_t)GF1_FONT18_PTRS;
@@ -98,60 +94,49 @@ int main(int argc,char **argv){
     for(unsigned y=HOOK_Y;y<240;y++){for(unsigned x=0;x<w;x++)assert(fb[y*384+x]==0);
         assert(!memcmp(expected+y*384+w,fb+y*384+w,384-w));}
     assert(refreshes==1);
-    /* Model actual native front/pending RAM and native bank rotation.
-     * Original unchanged renderer remains the pixel oracle. */
-    HOOK_STATE->hook_open=1;HOOK_STATE->selected_idx=5;
-    OSD_NATIVE_BANK=0;OSD_NATIVE_FLIP=0;OSD_PENDING=0;
-    OSD_ADDR_HI=0x1064;OSD_ADDR_LO=0xd000;
-    raw_fb=0x1064D000;
-    memset(fb,0x12,sizeof(expected));memset(fb2,0x34,sizeof(expected));
-    memcpy(expected,fb,sizeof(expected));
+    /* Snapshot R/B/A, without altering any native display RAM. */
+    HOOK_STATE->hook_open=1;HOOK_STATE->selected_idx=0;raw_fb=0x1064D000;
+    volatile uint8_t *n=(volatile uint8_t*)0x7412AE00;
+    volatile uint16_t *s=(volatile uint16_t*)0x7412A08C;
+    volatile uint32_t *p=(volatile uint32_t*)0x7412A8B0;
+    static uint8_t old_native[4096];
+    n[0x44]=0;n[0x45]=2;n[0x46]=1;n[0x47]=0;n[0x4a]=0;
+    n[0x54]=0;n[0x55]=1;n[0x56]=1;n[0x57]=1;
+    s[0]=0x1064;s[2]=0xd000;s[1]=0x1074;s[3]=0xa200;*p=0;
+    memcpy(old_native,(void*)0x7412A000,sizeof(old_native));
     osd_before_native_rotate();
-    assert(prepared_bank==1 && OSD_NATIVE_FLIP==1);
-    assert(!memcmp(expected,fb,sizeof(expected)));
-    assert(!memcmp(fb,fb2,sizeof(expected))); /* forced copy to hidden */
-    /* Native stock routine toggles bank, clears its flip flag,
-     * then draws; emulate a partial native update to right/upper region. */
-    OSD_NATIVE_BANK=1;OSD_NATIVE_FLIP=0;raw_fb=0x106CB900;
-    memset(fb2+123,0x56,16);memset(fb2+HOOK_Y*384+245,0x00,100);
+    assert(menu_diag.stage==1 && menu_diag.rotate_seen==1);
+    assert(!memcmp(old_native,(void*)0x7412A000,sizeof(old_native)));
+    n[0x44]=1;raw_fb=0x106CB900;n[0x46]=0;
+    memcpy(old_native,(void*)0x7412A000,sizeof(old_native));
     osd_on_flip();
-    assert(OSD_NATIVE_FLIP==1 && prepared_bank==BANK_UNKNOWN && menu_bank_marker==1);
-    assert(!memcmp(expected,fb,sizeof(expected))); /* visible bank untouched */
-    for(unsigned x=123;x<139;x++) assert(fb2[x]==0x56);
-    /* The selected look matches reference OSD in hidden bank. */
-    memcpy(expected,fb2,sizeof(expected));reference_osd_on_flip();
-    assert(!memcmp(expected,fb2,sizeof(expected)));
-    /* A queued address is not proof of a safe back bank. */
-    OSD_ADDR_HI=0x106c;OSD_ADDR_LO=0xb900;OSD_PENDING=1;
-    osd_before_native_rotate();
-    assert(prepared_bank==BANK_BUSY);
-    memcpy(expected,fb2,sizeof(expected));HOOK_STATE->selected_idx=6;
-    osd_on_flip();assert(!memcmp(expected,fb2,sizeof(expected)));
-    assert(prepared_bank==BANK_UNKNOWN);
-    /* With pending cleared, normal stock rotation needs no copy. */
-    OSD_PENDING=0;OSD_NATIVE_FLIP=1;
-    memset(fb,0x78,sizeof(expected));memcpy(expected,fb,sizeof(expected));
-    osd_before_native_rotate();assert(prepared_bank==0 && OSD_NATIVE_FLIP==1);
-    assert(!memcmp(expected,fb,sizeof(expected)));
-    OSD_NATIVE_BANK=0;OSD_NATIVE_FLIP=0;raw_fb=0x1064D000;
-    osd_on_flip();assert(OSD_NATIVE_FLIP==1 && menu_bank_marker==1);
-    /* Already-hidden native bank: avoid a native rotation into front. */
-    OSD_NATIVE_FLIP=1;
-    osd_before_native_rotate();assert(prepared_bank==0 && OSD_NATIVE_FLIP==0);
-    /* Non-menu states leave native flags and both buffers alone. */
-    HOOK_STATE->hook_open=0;OSD_NATIVE_FLIP=1;
-    memcpy(expected,fb,sizeof(expected));osd_before_native_rotate();
-    assert(OSD_NATIVE_FLIP==1 && prepared_bank==BANK_UNKNOWN);
-    osd_on_flip();assert(!memcmp(expected,fb,sizeof(expected)));
-    /* Guard installation: wrong bytes never touch either patch. */
-    map_region(0x7bc47000,0x1000);map_region(0x7bcad000,0x1000);
-    volatile uint8_t *ps=(volatile uint8_t *)GF1_OSD_FLIP_PATCH;
-    volatile uint8_t *rs=(volatile uint8_t *)OSD_ROTATE_PATCH;
-    for(unsigned i=0;i<6;i++){ps[i]=OSD_FLIP_ORIG[i];rs[i]=0;}
-    assert(osd_install_flip_hook()==0 && mem_eq6(ps,OSD_FLIP_ORIG));
-    for(unsigned i=0;i<6;i++)rs[i]=OSD_ROTATE_ORIG[i];
-    assert(osd_install_flip_hook()==1 && ps[0]==0xdc && rs[0]==0xdc);
-    assert(osd_install_flip_hook()==1);
-    puts("M3: native hidden bank, forced/native rotation, pending guard, unchanged plant, both hook signatures passed");
+    assert(!memcmp(old_native,(void*)0x7412A000,sizeof(old_native)));
+    n[0x46]=1;s[0]=0x106c;s[2]=0xb900;*p=1;
+    memcpy(old_native,(void*)0x7412A000,sizeof(old_native));
+    osd_diag_after_submit();
+    assert(menu_diag.stage==2 && refreshes==2);
+    assert(!memcmp(old_native,(void*)0x7412A000,sizeof(old_native)));
+    assert(!strcmp(menu_diag.rows[0],"M4 R 000201000000010101 S1064D000 F1064D000 P00000000"));
+    assert(!strcmp(menu_diag.rows[1],"B 010200000000010101 S1064D000 F106CB900 P00000000"));
+    assert(!strcmp(menu_diag.rows[2],"A 010201000000010101 S106CB900 Q1074A200 P00000001"));
+    char frozen[3][60];memcpy(frozen,menu_diag.rows,sizeof(frozen));
+    memset(fb2,0xE7,sizeof(expected));reference_osd_on_flip();
+    memcpy(expected,fb2,sizeof(expected));memset(fb2,0xE7,sizeof(expected));
+    osd_on_flip();
+    for(unsigned y=0;y<240;y++){
+        if(y>=HOOK_Y+3 && y<HOOK_Y+26)continue;
+        assert(!memcmp(fb2+y*384,expected+y*384,384));
+    }
+    n[0x54]=1;osd_before_native_rotate();osd_on_flip();osd_diag_after_submit();
+    assert(!memcmp(frozen,menu_diag.rows,sizeof(frozen)) && refreshes==2);
+    HOOK_STATE->selected_idx=1;osd_on_flip();osd_diag_after_submit();
+    assert(menu_diag.stage==0);
+    HOOK_STATE->selected_idx=0;
+    for(unsigned i=0;i<4;i++){
+        osd_on_flip();osd_diag_after_submit();
+        assert(menu_diag.stage==(i==3?2:1));
+    }
+    assert(!strcmp(menu_diag.rows[0],"M4 R NONE") && refreshes==6);
+    puts("M4: R/B/A capture, read-only native fields, freeze, restart, no-rotate fallback, original pixels outside title");
     printf("OSD: 128 selection/width cases, both banks, exact pixel comparison, bounds; max RLE %u/%u bytes\n",maxcache,MENU_RLE_MAX);
 }

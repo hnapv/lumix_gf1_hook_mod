@@ -1,4 +1,4 @@
-name: GF1 Film Hook M3 menu-fix SD runtime
+name: GF1 Film Hook M4-DIAG menu-fix SD runtime
 on:
   push:
     branches: [auto-exposure-preview]
@@ -20,7 +20,7 @@ jobs:
         run: |
           python3 extensions/menu_fixes/tools/prepare_menu.py --upstream "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/gf1menu"
           bash extensions/menu_fixes/tools/test_host.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/gf1menu"
-      - name: Obtain upstream-required AM33 GCC 7.3.0
+      - name: Obtain upstream-required AM4-DIAG3 GCC 7.3.0
         shell: bash
         run: |
           set -euo pipefail
@@ -55,10 +55,10 @@ jobs:
           cp extensions/menu_fixes/README.md "$RUNNER_TEMP/gf1review/"
           cp extensions/menu_fixes/docs/analysis.md "$RUNNER_TEMP/gf1review/"
           (cd "$RUNNER_TEMP/gf1review" && sha256sum GF1HOOK.BIN gf1_hook.elf > SHA256SUMS)
-      - name: Save M3 runtime for hardware test
+      - name: Save M4-DIAG runtime for hardware test
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: GF1-FilmHook-v1.0.1-MenuFix-M3-SD-ONLY
+          name: GF1-FilmHook-v1.0.1-MenuFix-M4-DIAG-SD-ONLY
           path: ${{ runner.temp }}/gf1review/
           retention-days: 7
           if-no-files-found: error

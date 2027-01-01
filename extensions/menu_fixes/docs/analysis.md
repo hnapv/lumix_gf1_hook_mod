@@ -129,3 +129,39 @@ repaint, both banks, native shadow states, forced copy, normal rotate,
 pending guard, already-hidden path, inactive behavior and exact patch
 signature checks. Unit models do not reproduce real LCD scan timing.
 The NO FILM marker M3D reports the checked path; M3F fallback.
+
+## M4-DIAG: measured fallback, gather native display state
+
+The Japanese GF1 reported STOCK M3F with continued flicker and no input
+lag. This proves the guarded M3 path was not used for the rendered
+header; it does not uniquely identify the failed condition. M4 returns
+to the verified M2 presenter and retains the two exact-signature RAM
+hooks. It does not force rotation or write native display bank flags.
+The M4 snapshot is a diagnostic, not a proposed final display fix.
+
+The pre-rotation entry is read-only; the postdraw leaf
+0x7BCAD9A5 executes its original store on both phases (D0=1 and D0=0).
+After the D0=0 store, a helper preserving D0/D1/A0/A1/MDR samples
+the native state and freezes the three rows. A stock refresh request
+writes the stock asynchronous redraw flag, not display registers.
+The native show path remains unmodified. Each row's nine hex bytes
+are from 0x7412AE00 offsets 44,45,46,47,4A,54,55,56,57.
+S is plane-0 driver address shadow (high/low halfwords at 0x7412A08C/90),
+F is the existing native bank getter result, Q is plane-1 driver address
+shadow (0x7412A08E/92), P is the OR of pending flag values before/after
+sampling (0x7412A8B0). R captures the original rotate entry; B is sampled
+at the existing D0=1 postdraw callback; A is sampled at D0=0. Snapshots
+are not guaranteed atomic against the display interrupt. If the rotate
+entry never appears over four B/A pairs, show R NONE. Samples are frozen
+until OFF is deselected or the menu closes. No firmware or asset bytes
+are shipped in the diagnostic package.
+
+One plausible explanation is the alternate-bank path: stock
+0x400A1A65 sets both 0x7412AE55 and 0x7412AE54, then clears AE54 before
+normal drawing, and 0x7BC478C1 sets AE54 from AE55 before submitting.
+M3's strict no-alternate gate can reject this state. Verify actual
+flags, shadows and getter before allowing any additional path.
+Host tests confirm M2 menu input, exact non-header pixels for all 128
+selection/width cases (both banks), read-only native RAM, frozen R/B/A,
+restart and R NONE. These tests cannot establish real-camera scanout
+timing or guarantee elimination of flicker.
