@@ -165,3 +165,49 @@ Host tests confirm M2 menu input, exact non-header pixels for all 128
 selection/width cases (both banks), read-only native RAM, frozen R/B/A,
 restart and R NONE. These tests cannot establish real-camera scanout
 timing or guarantee elimination of flicker.
+
+## M5: accept camera-measured native mode 1
+
+The user's photo of M4 on Japanese GF1 (2027-01-01) shows:
+
+- R: bank 0, plane-0 flip 1, no single/alternate/next-alternate,
+  AE56 = 1 (mode 1), S/F 1064D000, pending 0.
+- B: bank 1, plane-0 flip 1, same mode, S 1064D000, F 106CB900,
+  pending 0.
+- A: S 106CB900, Q 106CB900, pending 1.
+
+Thus the strict AE56==0 gate in M3 excludes the actual native mode
+documented by M4. The native 7BC478C1 dispatches mode 1 to 7BC47C16
+rather than 7BC47B1F, but both converge on 7BC47CE2, with the same
+bank getter (7BC4723F) and type-2 descriptor. M5 accepts mode 0 or 1,
+with the existing conservative checks, rejecting mode 2.
+
+Correction to M4 field terminology: S and Q are the two **output
+channels' shadows for the same plane 0**, not plane 0 and plane 1.
+40193123 case 2 uses descriptor index *2 for address high halfwords
+7412A08C/8E and low halfwords 7412A090/92. 40193E86 copies those
+into both output register groups when pending flag A8B0 is set.
+Descriptor case 3 instead uses 7412A194/198 and pending A8B4 (plane 1).
+M5 requires S and Q to agree on a stable exact native bank address
+and pending==0 before inferring a hidden buffer; disagreeing/unknown
+addresses do not trigger a forced rotation. The photo shows equality
+at A; whether both agree at every future R/B remains hardware-dependent.
+
+The stock main draw calls 7BC473B7/7BC4736B before drawing and D0=1
+postdraw 7BCAD9A5 before 7BC478C1. Another caller, 7BC4878E, changes
+AE58 (display offset) then calls the same publish hook without rotating
+or drawing pixels. For a no-rotate checked visible-bank callback, do
+not repaint and do not request a full redraw if the menu cache already
+matches the selection/geometry. Input changes already trigger refresh.
+A main-frame pending or unsafe case still requests a native refresh.
+Only use M2 fallback when native policy is unrecognized. This retains
+the stable input and doesn't alter native ISP/preview behavior.
+
+The measured M4 capture proves one native rotation/submit and its mode,
+not that all residual flicker is due to rotation. A separate plane-1
+overlay, histogram or unrelated native refresh could still overlap
+the menu. M5D means the checked path was used for the visible marker;
+M5F means fallback. Host tests exercise mode 1, matched/mismatched
+output channels, unsupported mode, pending, no-rotate callback,
+native and forced rotations, exact original pixels, and patch guards.
+No real-camera latency guarantee or full flicker-fix claim.
