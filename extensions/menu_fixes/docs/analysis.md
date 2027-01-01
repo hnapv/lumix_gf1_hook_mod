@@ -1,4 +1,4 @@
-# Menu M2 static evidence and validation
+# Menu M3 static evidence and validation
 
 ## First action ignored
 Stock image v1.22, verified SHA-256 c100997454c731a79c22995376ef893af01c5fd562bfc15527b4bda02681b9b3.
@@ -68,7 +68,7 @@ are modified.
   unexpected state and failed OSD patch.
 - 63 films + OFF, two widths (128 combinations), both real bank
   addresses mapped on host, partial right-side repaint recovery. Exact framebuffer comparison against
-  original renderer except the deliberate STOCK M2 title; padding,
+  original renderer except the deliberate STOCK M3D/F title; padding,
   upper area, invalid pointer/geometry/state and close bounds.
 - CI synthetic native-style font and original recipe template: worst
   compressed cache 8724/10240 B. Local exact-stock-font and actual
@@ -76,3 +76,56 @@ are modified.
 - This does not prove hardware timing, task serialization, lock timing,
   or elimination of native OSD redraw/scanout flicker. Actual camera
   validation required. Keep the prior GF1HOOK.BIN to revert.
+
+## M3 native bank rotation (experimental)
+
+User hardware confirms M2 fixed double-steps. The 5.74 s M2 video shows
+05 -> 06 -> 07; around 1.741 s the header appears partially changed while
+the counter and canisters remain on the old selection. Phone rolling
+shutter may contribute, so this is evidence of a transition, not direct
+proof of the hardware scanout mechanism or of the idle right-side flicker.
+
+The native display code makes the M2 assumption "bank 0 getter = hidden"
+unsafe. The main render 0x400A1A13 calls 0x7BC473B7 before drawing,
+which calls 0x7BC4736B only when 0x7412AE4A != 1. The latter toggles
+0x7412AE44 only if plane-0 flag 0x7412AE46 == 1, then resets that flag.
+The new pre-rotate RAM patch checks original six-byte signature
+FC A8 46 AE 12 74; preserves caller frame/MDR, executes the original
+load at the relocated entry, and resumes at 0x7BC47371. Existing
+postdraw patch at 0x7BCAD9A5 is unchanged in ABI. Both signatures are
+verified together and the two patches are reverted if read-back fails.
+
+Native 0x7BC47CE2 only submits plane-0 if 0x7412AE46 == 1, using
+buffer getter 0x7BC4723F and descriptor type 2. 0x401928C8 sets type 2
+and address, passing to 0x40193123 case 2, which writes the address high
+and low halfwords into RAM at 0x7412A08C and 0x7412A090 (index 0)
+and sets 0x7412A8B0=1. Native 0x40193E86..0x40193EC4 copies those
+shadow fields to the display register banks and clears the pending flag.
+M3 reads only this stock RAM shadow, never the hardware registers.
+It assumes the native pending-clear denotes a completed commit; whether
+the display controller has also latched the new address for actual
+scanout is not yet verified on hardware. No timing or IRQ changes.
+
+For active menu + known 360/361 x 240 stride 384 + native normal
+mode (single/alternate/next-alternate/mode fields zero), exact current
+and opposite bank addresses, and valid completed address, M3 makes
+native rotation select the opposite bank. If a normal rotate is already
+pending, no extra copy; if stock would otherwise reuse the front,
+copy 384*240 bytes (all native OSD rows and padding, only to the known
+hidden bank) before asking the original routine to toggle. Plane 1
+is untouched. Postdraw verifies the selected bank and pending state
+before composing and publishing; never writes a known unsafe target
+in the checked path. The original stock submit routine is used, with
+plane-0 flag set only when a complete menu was rendered. Unknown
+modes/unknown address fall back to M2 behavior; pending/unsafe checked
+states skip the overlay and request a native refresh. This conservative
+fallback does not guarantee elimination of all flicker. Native code
+might still redraw a visible bank in unverified/busy paths. A forced
+copy costs additional bandwidth; LCD latency/FPS must be measured
+on the camera. No body flash update, menu input unchanged from M2.
+
+Tests: exact upstream reference on 128 combinations, right-side partial
+repaint, both banks, native shadow states, forced copy, normal rotate,
+pending guard, already-hidden path, inactive behavior and exact patch
+signature checks. Unit models do not reproduce real LCD scan timing.
+The NO FILM marker M3D reports the checked path; M3F fallback.

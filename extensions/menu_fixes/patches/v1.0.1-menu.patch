@@ -80,19 +80,68 @@
              st->repeat_div = 0u;
 --- a/src/hook/osd.c
 +++ b/src/hook/osd.c
-@@ -102,7 +102,7 @@
+@@ -26,6 +26,9 @@
+ #define VISIBLE_CANS   5
  
+ extern void osd_flip_hook_trampoline(void);
++extern void osd_rotate_hook_trampoline(void);
++#define OSD_ROTATE_PATCH 0x7BC4736Bu
++static const uint8_t OSD_ROTATE_ORIG[6] = {0xFC,0xA8,0x46,0xAE,0x12,0x74};
+ 
+ static const uint8_t OSD_FLIP_ORIG[6] = { 0xFC, 0x82, 0x70, 0xC3, 0x12, 0x74 };
+ 
+@@ -100,62 +103,215 @@
+     return 1;
+ }
+ 
++static void make_jump6(uint8_t patch[6], uint32_t site, uintptr_t target) {
++    const uint32_t rel = (uint32_t)target - site;
++    patch[0] = 0xDCu;
++    for (unsigned i = 0; i < 4u; ++i) patch[i + 1u] = (uint8_t)(rel >> (8u * i));
++    patch[5] = 0xCBu;
++}
++
  int osd_install_flip_hook(void) {
      volatile uint8_t *site = (volatile uint8_t *)GF1_OSD_FLIP_PATCH;
 -    uint32_t rel = (uint32_t)&osd_flip_hook_trampoline - GF1_OSD_FLIP_PATCH;
-+    uint32_t rel = (uint32_t)(uintptr_t)&osd_flip_hook_trampoline - GF1_OSD_FLIP_PATCH;
-     uint8_t patch[6];
-     patch[0] = 0xDCu;
-     patch[1] = (uint8_t)(rel & 0xFFu);
-@@ -120,42 +120,81 @@
-     return mem_eq6(site, patch);
- }
- 
+-    uint8_t patch[6];
+-    patch[0] = 0xDCu;
+-    patch[1] = (uint8_t)(rel & 0xFFu);
+-    patch[2] = (uint8_t)((rel >> 8) & 0xFFu);
+-    patch[3] = (uint8_t)((rel >> 16) & 0xFFu);
+-    patch[4] = (uint8_t)((rel >> 24) & 0xFFu);
+-    patch[5] = 0xCBu; /* nop */
+-
+-    if (mem_eq6(site, patch)) return 1;
+-    if (!mem_eq6(site, OSD_FLIP_ORIG)) return 0;
+-
++    volatile uint8_t *rotate = (volatile uint8_t *)OSD_ROTATE_PATCH;
++    uint8_t patch[6], rpatch[6];
++    make_jump6(patch, GF1_OSD_FLIP_PATCH, (uintptr_t)&osd_flip_hook_trampoline);
++    make_jump6(rpatch, OSD_ROTATE_PATCH, (uintptr_t)&osd_rotate_hook_trampoline);
++    if (mem_eq6(site, patch) && mem_eq6(rotate, rpatch)) return 1;
++    /* Both exact stock instructions must match before installing either. */
++    if (!mem_eq6(site, OSD_FLIP_ORIG) || !mem_eq6(rotate, OSD_ROTATE_ORIG)) return 0;
+     fw_cache_sync_hw(0);
+-    for (int i = 0; i < 6; i++) site[i] = patch[i];
++    for (unsigned i = 0; i < 6u; ++i) {
++        rotate[i] = rpatch[i];
++        site[i] = patch[i];
++    }
+     fw_cache_sync_hw(1);
+-    return mem_eq6(site, patch);
+-}
++    if (mem_eq6(site, patch) && mem_eq6(rotate, rpatch)) return 1;
++    /* Restore only our attempted RAM patch on failed verification. */
++    fw_cache_sync_hw(0);
++    for (unsigned i = 0; i < 6u; ++i) {
++        rotate[i] = OSD_ROTATE_ORIG[i];
++        site[i] = OSD_FLIP_ORIG[i];
++    }
++    fw_cache_sync_hw(1);
++    return 0;
++}
++
 +/* Render final pixels into a small preallocated stripe before presenting.
 + * Exact buffers/geometry observed on GF1 v1.22 with Film Hook 1.0.1. */
 +#define MENU_STRIPE_ROWS 4
@@ -111,7 +160,7 @@
 +static uint8_t menu_cached_sel = 0xFFu, menu_cached_count = 0xFFu;
 +static uint16_t menu_cached_width = 0xFFFFu;
 +static volatile uint8_t menu_renderer_available = 1u;
-+
+ 
  static uint8_t *get_uncached_fb(uint32_t buf_idx, uint32_t *stride_out) {
 -    uint32_t fb = fw_osd_get_fb(buf_idx, 0);
 -    if (fb < 0xB4000000u || fb > 0xBBFFFFFFu) {
@@ -152,6 +201,107 @@
 +        raw != 0x7464D000u && raw != 0x746CB900u) return 0;
 +    *stride_out = stride;
 +    return (uint8_t *)(uintptr_t)((raw & 0x0FFFFFFFu) | 0xB4000000u);
++}
++
++/* Native plane-0 rotation and presentation state. The driver queues
++ * the submitted address in 7412A08C/A090 (40193123 case 2), then
++ * clears 7412A8B0 only after copying the two halfwords to its display
++ * registers (40193E86..40193EC4). Read only that native RAM state;
++ * no MMIO reads/writes, new allocations or changes to plane 1.
++ *
++ * 0xFF = unverified/native path (M2 fallback); 0xFE = known busy;
++ * 0/1 = validated offscreen target of this rotation. */
++#define OSD_NATIVE_BANK (*(volatile uint8_t *)0x7412AE44u)
++#define OSD_NATIVE_FLIP (*(volatile uint8_t *)0x7412AE46u)
++#define OSD_NATIVE_SINGLE (*(volatile uint8_t *)0x7412AE4Au)
++#define OSD_NATIVE_ALT (*(volatile uint8_t *)0x7412AE54u)
++#define OSD_NATIVE_ALT_NEXT (*(volatile uint8_t *)0x7412AE55u)
++#define OSD_NATIVE_MODE (*(volatile uint8_t *)0x7412AE56u)
++#define OSD_PENDING (*(volatile uint32_t *)0x7412A8B0u)
++#define OSD_ADDR_HI (*(volatile uint16_t *)0x7412A08Cu)
++#define OSD_ADDR_LO (*(volatile uint16_t *)0x7412A090u)
++#define BANK_UNKNOWN 0xFFu
++#define BANK_BUSY 0xFEu
++static uint8_t prepared_bank = BANK_UNKNOWN;
++static uint8_t menu_bank_marker = 0xFFu;
++
++static int menu_active(void) {
++    return HOOK_STATE->hook_open &&
++           *(volatile uint32_t *)GF1_UI_STATE_ADDR == 0x27u &&
++           *(volatile uint32_t *)GF1_APP_MODE_ADDR == 1u;
++}
++
++static int native_bank_mode(void) {
++    return OSD_NATIVE_BANK <= 1u && OSD_NATIVE_FLIP <= 1u &&
++           OSD_NATIVE_SINGLE == 0u && OSD_NATIVE_ALT == 0u &&
++           OSD_NATIVE_ALT_NEXT == 0u && OSD_NATIVE_MODE == 0u;
++}
++
++static unsigned bank_index(const uint8_t *fb) {
++    if ((uintptr_t)fb == 0xB464D000u) return 0u;
++    if ((uintptr_t)fb == 0xB46CB900u) return 1u;
++    return BANK_UNKNOWN;
++}
++
++/* The pending flag describes a queued address, not a completed front
++ * bank. Refuse to infer which buffer is offscreen until it clears. */
++static unsigned native_front(void) {
++    if (OSD_PENDING != 0u) return BANK_BUSY;
++    const unsigned hi = OSD_ADDR_HI, lo = OSD_ADDR_LO;
++    if (OSD_PENDING != 0u) return BANK_BUSY;
++    const uint32_t address = ((uint32_t)hi << 16) | lo;
++    if (address == 0x1064D000u) return 0u;
++    if (address == 0x106CB900u) return 1u;
++    return BANK_UNKNOWN;
++}
++
++/* Called immediately before the original native rotation routine reads
++ * its plane-0 flip flag. On a partial update where stock would reuse
++ * the visible buffer, preserve the native OSD in the alternate buffer
++ * first. A normal stock rotate needs no copy. */
++void osd_before_native_rotate(void) {
++    prepared_bank = BANK_UNKNOWN;
++    if (!menu_active() || !menu_renderer_available || !native_bank_mode()) return;
++    uint32_t stride = 0;
++    uint8_t *current = get_uncached_fb(0u, &stride);
++    uint8_t *other = get_uncached_fb(1u, &stride);
++    const unsigned b = bank_index(current), alt = bank_index(other);
++    if (b > 1u || alt != (b ^ 1u) || OSD_NATIVE_BANK != b) return;
++    const unsigned front = native_front();
++    if (front > 1u) { prepared_bank = (uint8_t)front; return; }
++    const unsigned rotate = b == front;
++    if (rotate && OSD_NATIVE_FLIP == 0u) {
++        /* Stock expected to use the same bank, so preserve all native
++         * rows (including OSD above Film Hook) in the genuinely hidden
++         * buffer. This extra copy occurs only on a forced rotation. */
++        volatile uint32_t *dst = (volatile uint32_t *)(uintptr_t)other;
++        const volatile uint32_t *src = (const volatile uint32_t *)(uintptr_t)current;
++        menu_renderer_available = 0u;
++        for (unsigned i = 0; i < (MENU_STRIDE * 240u) / 4u; ++i)
++            dst[i] = src[i];
++        menu_renderer_available = 1u;
++    }
++    if (!menu_active() || !native_bank_mode() || OSD_NATIVE_BANK != b ||
++        native_front() != front) {
++        prepared_bank = BANK_BUSY;
++        return;
++    }
++    /* Use the stock switch; it performs the index toggle and resets
++     * this flag. Leave plane-1 rotation exactly as native. */
++    OSD_NATIVE_FLIP = (uint8_t)rotate;
++    prepared_bank = (uint8_t)(front ^ 1u);
++}
++
++/* Return 1 only for a proven hidden bank; 0 = unverified fallback,
++ * -1 = known unsafe/pending. Stock can call the existing postdraw
++ * site through another route, so do not require a preceding rotate. */
++static int bank_write_policy(uint8_t *fb, unsigned expected) {
++    if (!native_bank_mode()) return expected == BANK_UNKNOWN ? 0 : -1;
++    const unsigned front = native_front(), b = bank_index(fb);
++    if (front == BANK_UNKNOWN) return expected == BANK_UNKNOWN ? 0 : -1;
++    if (front > 1u || b > 1u || b == front || OSD_NATIVE_BANK != b ||
++        expected == BANK_BUSY || (expected <= 1u && expected != b)) return -1;
++    return 1;
 +}
 +
 +static void fill_rect(menu_target_t *dst, int x, int y, int w, int h, uint8_t col) {
@@ -201,7 +351,7 @@
          if (!g) {
              if (x + 5 > max_x) break;
              x += 5;
-@@ -171,7 +210,8 @@
+@@ -171,7 +327,8 @@
          int gstride = (gw + 7) >> 3;
          const uint8_t *bits = g + 5;
          for (int yy = 0; yy < gh; yy++) {
@@ -211,7 +361,7 @@
              for (int xx = 0; xx < gw; xx++) {
                  if ((bits[yy * gstride + (xx >> 3)] >> (7 - (xx & 7))) & 1u) {
                      row[xx] = fg;
-@@ -183,9 +223,10 @@
+@@ -183,9 +340,10 @@
      return x;
  }
  
@@ -223,7 +373,7 @@
      int len = 0;
      while (s[len] && len < max_chars) len++;
      while (len > 0 && s[len - 1] == ' ') len--;
-@@ -198,8 +239,9 @@
+@@ -198,8 +356,9 @@
          for (int cx = 0; cx < 5; cx++) {
              uint8_t bits = cols[cx];
              for (int cy = 0; cy < 7; cy++) {
@@ -235,7 +385,7 @@
                  }
              }
          }
-@@ -320,7 +362,7 @@
+@@ -320,7 +479,7 @@
      }
  }
  
@@ -244,7 +394,7 @@
                                 int cx, int cy, int selected,
                                 const gf1_look_rec_t *r) {
      uint8_t body_col, band_col, fg_col;
-@@ -328,53 +370,53 @@
+@@ -328,53 +487,53 @@
  
      /* 1. Protruding top 35mm spool hub (16 x 6 px, centered) */
      uint8_t spool_col = selected ? CLUT_WHITE : CLUT_SILVER;
@@ -322,7 +472,7 @@
      } else {
          const char *l1 = r->label1;
          const char *l2 = r->label2;
-@@ -394,63 +436,193 @@
+@@ -394,63 +553,204 @@
                  l2 = r->label1 + sp + 1;
              }
          }
@@ -381,7 +531,8 @@
 +        int title_max_x = sw - 82;
 +        if (selected == 0u) {
 +            int nx = draw_text18_clipped(dst, 8, HOOK_Y + 4, title_max_x, "NO FILM", CLUT_KODAK_GOLD);
-+            draw_text18_clipped(dst, nx + 8, HOOK_Y + 4, title_max_x, "STOCK M2", CLUT_WHITE);
++            draw_text18_clipped(dst, nx + 8, HOOK_Y + 4, title_max_x,
++                                menu_bank_marker == 1u ? "STOCK M3D" : "STOCK M3F", CLUT_WHITE);
 +        } else {
 +            const gf1_look_rec_t *cur = colour_get_slot((int)selected - 1);
 +            if (cur) {
@@ -515,9 +666,9 @@
      hook_state_t *st = HOOK_STATE;
 -    if (!st->hook_open) return;
 -    draw_hook_to_fb(0u);
-+    if (!st->hook_open || !menu_renderer_available ||
-+        *(volatile uint32_t *)GF1_UI_STATE_ADDR != 0x27u ||
-+        *(volatile uint32_t *)GF1_APP_MODE_ADDR != 1u) return;
++    const unsigned expected = prepared_bank;
++    prepared_bank = BANK_UNKNOWN;
++    if (!menu_active() || !menu_renderer_available) return;
 +    const uint8_t selected = st->selected_idx, count = st->valid_count;
 +    if (count > 63u || selected > count) return;
 +    uint32_t stride = 0;
@@ -525,7 +676,12 @@
 +    if (!fb) return;
 +    const int width = (int)fw_osd_get_width();
 +    if ((width != 360 && width != 361) || stride != MENU_STRIDE) return;
++    const int policy = bank_write_policy(fb, expected);
++    if (policy < 0) { fw_osd_refresh(); return; }
 +    menu_renderer_available = 0u;
++    if (menu_bank_marker != (uint8_t)policy && selected == 0u)
++        menu_cached_sel = 0xFFu;
++    menu_bank_marker = (uint8_t)policy;
 +    int cached = 1;
 +    if (menu_cached_sel != selected || menu_cached_count != count ||
 +        menu_cached_width != (uint16_t)width)
@@ -534,15 +690,14 @@
 +        *(volatile uint32_t *)GF1_UI_STATE_ADDR != 0x27u ||
 +        *(volatile uint32_t *)GF1_APP_MODE_ADDR != 1u ||
 +        get_uncached_fb(0u, &stride) != fb ||
-+        fw_osd_get_width() != (uint16_t)width) {
++        fw_osd_get_width() != (uint16_t)width ||
++        (policy == 1 && bank_write_policy(fb, expected) != 1)) {
 +        menu_renderer_available = 1u;
 +        return;
 +    }
 +    if (!cached) {
 +        present_uncached(fb, width, selected, count);
-+        menu_renderer_available = 1u;
-+        return;
-+    }
++    } else {
 +    /* Reuse the decoded row for adjacent identical rows. Each aligned
 +     * framebuffer word now receives a single complete final-color value;
 +     * frequent native partial OSD updates need fewer uncached accesses. */
@@ -552,13 +707,21 @@
 +        present_row(fb + (HOOK_Y + y) * MENU_STRIDE, menu_stripe,
 +                    (unsigned)width);
 +    }
++    }
++    /* Let the original 7BC47CE2 submit the completed plane-0 buffer.
++     * Do not submit anything directly to the display controller. */
++    if (policy == 1 && menu_active() && st->selected_idx == selected &&
++        bank_write_policy(fb, expected) == 1)
++        OSD_NATIVE_FLIP = 1u;
 +    menu_renderer_available = 1u;
  }
  
  void osd_request_redraw(void) {
-@@ -459,9 +631,11 @@
+@@ -458,10 +758,13 @@
+ }
  
  void osd_clear_hook_band(void) {
++    prepared_bank = BANK_UNKNOWN;
      uint32_t stride = 0;
 -    uint8_t *fb0 = get_uncached_fb(0u, &stride);
 -    int sw = (int)fw_osd_get_width();
@@ -571,7 +734,7 @@
      fw_osd_refresh();
  }
  
-@@ -473,10 +647,22 @@
+@@ -473,10 +776,22 @@
      uint32_t stride = 0;
      uint8_t *fb = get_uncached_fb(0u, &stride);
      int sw = (int)fw_osd_get_width();
@@ -596,6 +759,27 @@
 +    menu_renderer_available = 1u;
      fw_osd_refresh();
  }
+--- a/src/hook/hook_trampolines.S
++++ b/src/hook/hook_trampolines.S
+@@ -74,3 +74,18 @@
+     add     8, SP
+ .Losd_postdraw_done:
+     retf    [], 0
++
++/* Entry replacement at 7BC4736B. Preserve the native caller frame/MDR;
++ * the original first movbu reads the flag after the guarded C helper.
++ * Native function continues with its original cmp/branch/return. */
++    .globl osd_rotate_hook_trampoline
++osd_rotate_hook_trampoline:
++    add     -8, SP
++    mov     MDR, D0
++    mov     D0, (4, SP)
++    call    osd_before_native_rotate, [], 0
++    mov     (4, SP), D0
++    mov     D0, MDR
++    add     8, SP
++    movbu   (0x7412AE46), D0
++    jmp     gf1_osd_rotate_resume
 --- a/src/platform/gf1_abi.S
 +++ b/src/platform/gf1_abi.S
 @@ -66,6 +66,14 @@
@@ -633,3 +817,8 @@
  PROVIDE(gf1_lv_handler_orig     = 0x4003F960);
  PROVIDE(gf1_qmenu_open          = 0x4004BAF9);
  PROVIDE(gf1_qmenu_handler_orig  = 0x4004BCDF);
+@@ -24,3 +25,4 @@
+ PROVIDE(gf1_osd_get_stride      = 0x7BC48A75);
+ PROVIDE(gf1_colour_postproc     = 0x7BC87256);
+ PROVIDE(gf1_colour_resume       = 0x7BC8628E);
++PROVIDE(gf1_osd_rotate_resume   = 0x7BC47371);
