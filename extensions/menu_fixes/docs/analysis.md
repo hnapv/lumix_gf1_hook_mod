@@ -263,3 +263,26 @@ do not execute physical AM33 behavior, so inspect cross-compiled
 assembly and test on camera. On exit the normal M2 UI restore
 requests native redraw; the guard automatically stops blocking.
 Actual return of Histogram and absence of flicker need confirmation.
+
+## M7 colour start diagnostic (hardware report)
+M6H passed on user's camera. Film Hook initially does not change colour in
+both A and M; pressing half-shutter makes monochrome effective, and subsequent
+film selections change immediately. Mode change can also activate it.
+This suggests delayed binding or update of the native processing record, not
+an absent UI event or a filter restricted to a shooting mode.
+
+Native trace: 0x7BC86081 calls 0x7BC860CC then 0x7BC860F4 with
+A0=0x74276E30 (context), A1=0x74276BC8 (global colour record).
+0x7BC860F4 calls 0x7BC87256 at the upstream hook site 0x7BC86289.
+The global record's tone pointer is +8 (0x74276BD0). Another path,
+0x7BC4AB07, calls 0x7BC860F4 at 0x7BC4AB7B with a stack-local record.
+0x7BC48EE8 calls the global record builder only when 0x74275AC8 is nonzero.
+0x400B0DC8 calls 0x7BC48EE8 after a native command/flag check. These are
+not verified safe to invoke from the Film Hook UI context.
+
+M7 records when the existing substitution runs with A2 equal to the global
+record vs another record, and samples whether the global tone pointer now
+references the active look. No new native patch target, native calls, settings
+writes or force-refresh. D0 is scratch at the original call, A0 and A1
+preserved. The marker is latched and the RLE cache rebuilt only on state
+changes. Native pointer binding alone is not proof of hardware upload.

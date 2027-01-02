@@ -1,4 +1,4 @@
-name: GF1 Film Hook M6 menu-fix SD runtime
+name: GF1 Film Hook M7 colour-start diagnostic SD runtime
 on:
   push:
     branches: [auto-exposure-preview]
@@ -55,10 +55,10 @@ jobs:
           cp extensions/menu_fixes/README.md "$RUNNER_TEMP/gf1review/"
           cp extensions/menu_fixes/docs/analysis.md "$RUNNER_TEMP/gf1review/"
           (cd "$RUNNER_TEMP/gf1review" && sha256sum GF1HOOK.BIN gf1_hook.elf > SHA256SUMS)
-      - name: Save M6 runtime for hardware test
+      - name: Save M7 diagnostic for hardware test
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: GF1-FilmHook-v1.0.1-MenuFix-M6-SD-ONLY
+          name: GF1-FilmHook-v1.0.1-MenuFix-M7-DIAG-SD-ONLY
           path: ${{ runner.temp }}/gf1review/
           retention-days: 7
           if-no-files-found: error

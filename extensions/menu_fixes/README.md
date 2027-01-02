@@ -1,45 +1,41 @@
-# GF1 Film Hook v1.0.1 — Menu Fix M6 (histogram conflict)
+# GF1 Film Hook v1.0.1 — M7 colour-start diagnostic (SD only)
 
-**Hardware-informed menu fix; experimental SD runtime. No flash update.**
-The user's Japanese GF1 confirmed M2 stable key input, M5 still flickering,
-and most importantly: disabling the stock Histogram eliminates the
-right-side menu flicker. M6 returns to the M2 renderer and key handling.
-M3/M5 forced bank rotation is deliberately removed.
+M6 menu input and histogram fix retained. On real Japanese GF1, M6H was
+confirmed flicker-free with the Histogram on, and key inputs were responsive.
+New hardware report: the first selected film after power-on does not affect
+Live View until half-shutter or a shooting mode change. After half-shutter,
+subsequent film choices update immediately. This is not confined to A mode.
 
-## What M6 changes
-- The native live-view histogram ROM routine at 0x4007838A..0x40078895
-  cooperates with three RAM rendering primitives (rectangle, frame,
-  bitmap/icon). M6 guards these entry points using their actual native
-  return PC in MDR. If the call came from that exact histogram function
-  and Film Hook owns the recording display, skip its pixel drawing.
-  All unrelated callers execute the exact displaced native instructions.
-- Each guard has a fixed native CALL frame and uses RETF with the native
-  register list. No nested calls/MDR changes. Four RAM patch signatures
-  (the three drawing primitives and original M2 postdraw hook) are all
-  checked before installing any; failed verification restores originals.
-- Does not write the native Histogram preference, configuration memory,
-  exposure, AE, any framebuffer-bank flags, plane-1 registers, or flash.
-  Histogram's normal drawing resumes automatically when Film Hook exits.
-  The native histogram calculations are not disabled.
-- Keeps 63 films and the same input handling and appearance.
-  NO FILM says STOCK M6H after at least one Histogram draw was skipped;
-  STOCK M6 means no such call yet. Marker is latched/reset on menu exit.
-- Verified exact ROM calls and RAM signatures and computer tests, but
-  the guard must still be tested on actual GF1 for flicker and restore.
+M7 is a **diagnostic**, not a colour-start fix. It retains existing colour
+recipe writes and M6's RAM guards. It latches two bytes in its own initialized
+RAM payload only when the *existing* colour trampoline substitutes a look.
+It observes the persistent native colour record's tone pointer; it neither
+writes that pointer itself nor injects native events or calls. The temporary
+title replaces the roll name; canister graphics and index remain.
 
-## Install/test (Vietnamese)
-1. Tắt GF1. Sao lưu GF1HOOK.BIN đang dùng (giữ cả M2 để phục hồi).
-2. Chép GF1HOOK.BIN mới vào gốc SD, giữ GF1LOOKS.BIN.
-   Không chép / cập nhật firmware thân máy.
-3. Bật máy và **bật lại Histogram gốc**. Kiểm tra biểu đồ vàng hiện
-   trong Live View bình thường.
-4. Giữ Q.MENU để mở Film Hook, chọn OFF STOCK. Chờ một giây.
-   Báo chữ STOCK M6H (guard đã chạy) hoặc STOCK M6. Để menu yên
-   và đổi Film liên tục, kiểm tra có hết nhấp nháy không.
-5. Bấm MENU/SET thoát, kiểm tra Histogram có hiện lại không.
-   Thử mở/đóng 2–3 lần; kiểm tra nút vẫn mượt.
-6. Nếu bất thường, tắt máy, thay GF1HOOK.BIN bản M2. Có thể tắt
-   Histogram thủ công như giải pháp đã xác nhận trên máy của bạn.
+Title `M7 P1A1L0C0T0H1` (example; actual bits depend on the camera):
+- P: existing colour RAM patch verified by installer.
+- A: active recipe pointer equals the validated look-buffer address.
+- L: existing colour trampoline substituted a look into the native global
+  colour record at 0x74276BC8 at least once since runtime load.
+- C: existing colour trampoline substituted a look into some other record
+  (including capture stack record) at least once.
+- T: native global tone pointer at 0x74276BD0 currently references the look.
+- H: M6 histogram guard hit during this menu session.
+
+L and C are latched across menu exit, cleared on reload/power cycle.
+T is an instantaneous pointer comparison, not a proof of hardware LUT upload.
+No image data, AE/AF parameters, native modes, new native RAM patch sites,
+or flash writes are introduced.
+
+## Test on camera (Vietnamese)
+1. Tắt máy, sao lưu GF1HOOK.BIN M6. Chép GF1HOOK.BIN M7 vào gốc SD,
+   giữ nguyên GF1LOOKS.BIN. Không cập nhật firmware thân máy.
+2. Bật máy, giữ Q.MENU, chọn Film đen trắng. Chưa bấm nửa cò/chưa xoay
+   vòng mode. Chờ 1 giây, chụp ảnh màn hình chứa dòng M7.
+3. Bấm nửa cò (đóng menu) rồi thả, kiểm tra màu đã đổi. Mở lại Film Hook,
+   chọn một Film khác, chụp ảnh màn hình chứa dòng M7.
+4. Gửi hai ảnh. Nếu lỗi mới, tắt máy và thay lại GF1HOOK.BIN M6.
 
 ## Rebuild
 ```sh

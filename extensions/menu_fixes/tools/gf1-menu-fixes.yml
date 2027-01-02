@@ -1,0 +1,64 @@
+name: GF1 Film Hook M7 colour-start diagnostic SD runtime
+on:
+  push:
+    branches: [auto-exposure-preview]
+    paths:
+      - 'extensions/menu_fixes/**'
+      - '.github/workflows/gf1-menu-fixes.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  menu-fixes:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Prepare menu-only source and run host regression tests
+        run: |
+          python3 extensions/menu_fixes/tools/prepare_menu.py --upstream "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/gf1menu"
+          bash extensions/menu_fixes/tools/test_host.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/gf1menu"
+      - name: Obtain upstream-required AM33 GCC 7.3.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/am33"
+          curl --fail --location --retry 3 --proto '=https' --tlsv1.2 'https://www.kernel.org/pub/tools/crosstool/files/bin/x86_64/7.3.0/x86_64-gcc-7.3.0-nolibc_am33_2.0-linux.tar.xz' -o "$RUNNER_TEMP/am33.tar.xz"
+          echo "760311b9ed913ee3f1a935636af19e91c0171aed09fe1fbe01c51e829b52ece6  $RUNNER_TEMP/am33.tar.xz" | sha256sum --check
+          tar -xJf "$RUNNER_TEMP/am33.tar.xz" -C "$RUNNER_TEMP/am33" --no-same-owner
+          compiler=$(find "$RUNNER_TEMP/am33" -type f -name am33_2.0-linux-gcc -print -quit)
+          if [ -z "$compiler" ]; then compiler=$(find "$RUNNER_TEMP/am33" -name am33_2.0-linux-gcc -print -quit); fi
+          test -n "$compiler"
+          printf 'GF1_CROSS=%s\n' "${compiler%gcc}" >> "$GITHUB_ENV"
+          "$compiler" --version
+      - name: Extract legacy GCC host libraries in private runner directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/am33-host"
+          curl --fail --location --retry 3 --proto '=https' 'https://archive.debian.org/debian/pool/main/i/isl/libisl15_0.18-1_amd64.deb' -o "$RUNNER_TEMP/isl.deb"
+          curl --fail --location --retry 3 --proto '=https' 'https://archive.debian.org/debian/pool/main/m/mpfr4/libmpfr4_3.1.5-1_amd64.deb' -o "$RUNNER_TEMP/mpfr.deb"
+          dpkg-deb -x "$RUNNER_TEMP/isl.deb" "$RUNNER_TEMP/am33-host"
+          dpkg-deb -x "$RUNNER_TEMP/mpfr.deb" "$RUNNER_TEMP/am33-host"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/am33-host/usr/lib/x86_64-linux-gnu" >> "$GITHUB_ENV"
+      - name: Cross-compile SD-only menu fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -C "$RUNNER_TEMP/gf1menu" CROSS="$GF1_CROSS"
+          python3 "$RUNNER_TEMP/gf1menu/tools/pack_hook.py" --verify "$RUNNER_TEMP/gf1menu/build/GF1HOOK.BIN"
+          mkdir -p "$RUNNER_TEMP/gf1review"
+          cp "$RUNNER_TEMP/gf1menu/build/GF1HOOK.BIN" "$RUNNER_TEMP/gf1review/"
+          cp "$RUNNER_TEMP/gf1menu/build/gf1_hook.elf" "$RUNNER_TEMP/gf1review/"
+          cp extensions/menu_fixes/README.md "$RUNNER_TEMP/gf1review/"
+          cp extensions/menu_fixes/docs/analysis.md "$RUNNER_TEMP/gf1review/"
+          (cd "$RUNNER_TEMP/gf1review" && sha256sum GF1HOOK.BIN gf1_hook.elf > SHA256SUMS)
+      - name: Save M7 diagnostic for hardware test
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: GF1-FilmHook-v1.0.1-MenuFix-M7-DIAG-SD-ONLY
+          path: ${{ runner.temp }}/gf1review/
+          retention-days: 7
+          if-no-files-found: error

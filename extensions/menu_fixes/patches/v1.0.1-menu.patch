@@ -88,7 +88,7 @@
  
  /* Compact 5x7 column-major bitmap font (bit 0 = top row, bit 6 = bottom row). */
  static const uint8_t FONT5X7_DIGITS[10][5] = {
-@@ -93,69 +92,153 @@
+@@ -93,69 +92,169 @@
      return FONT5X7_SYM[0];
  }
  
@@ -203,6 +203,22 @@
 +/* Set only by the histogram guard, reset on Film Hook exit. */
 +volatile uint8_t m6_hist_seen = 0xFFu;
 +static uint8_t m6_rendered_hist_seen = 0xFFu;
++/* M7: initialized data, no BSS. Existing colour hook sets flags only
++ * when the selected look is actually substituted. Keep across menu exit. */
++volatile uint8_t m7_live_seen = 0xFFu;
++volatile uint8_t m7_other_seen = 0xFFu;
++static uint8_t m7_rendered_status = 0xFFu;
++#define M7_NATIVE_TONE_PTR (*(volatile uint32_t *)0x74276BD0u)
++
++static uint8_t m7_status(void) {
++    return (uint8_t)((HOOK_STATE->ram_patch_ok == 1u ? 1u : 0u) |
++        (HOOK_STATE->active_look_ptr == GF1_HOOK_RAM_LOOK ? 2u : 0u) |
++        (m7_live_seen == 1u ? 4u : 0u) |
++        (m7_other_seen == 1u ? 8u : 0u) |
++        (M7_NATIVE_TONE_PTR == GF1_HOOK_RAM_LOOK ? 16u : 0u) |
++        (m6_hist_seen == 1u ? 32u : 0u));
++}
++
  
  static uint8_t *get_uncached_fb(uint32_t buf_idx, uint32_t *stride_out) {
 -    uint32_t fb = fw_osd_get_fb(buf_idx, 0);
@@ -293,7 +309,7 @@
          if (!g) {
              if (x + 5 > max_x) break;
              x += 5;
-@@ -171,7 +254,8 @@
+@@ -171,7 +270,8 @@
          int gstride = (gw + 7) >> 3;
          const uint8_t *bits = g + 5;
          for (int yy = 0; yy < gh; yy++) {
@@ -303,7 +319,7 @@
              for (int xx = 0; xx < gw; xx++) {
                  if ((bits[yy * gstride + (xx >> 3)] >> (7 - (xx & 7))) & 1u) {
                      row[xx] = fg;
-@@ -183,9 +267,10 @@
+@@ -183,9 +283,10 @@
      return x;
  }
  
@@ -315,7 +331,7 @@
      int len = 0;
      while (s[len] && len < max_chars) len++;
      while (len > 0 && s[len - 1] == ' ') len--;
-@@ -198,8 +283,9 @@
+@@ -198,8 +299,9 @@
          for (int cx = 0; cx < 5; cx++) {
              uint8_t bits = cols[cx];
              for (int cy = 0; cy < 7; cy++) {
@@ -327,7 +343,7 @@
                  }
              }
          }
-@@ -320,7 +406,7 @@
+@@ -320,7 +422,7 @@
      }
  }
  
@@ -336,7 +352,7 @@
                                 int cx, int cy, int selected,
                                 const gf1_look_rec_t *r) {
      uint8_t body_col, band_col, fg_col;
-@@ -328,53 +414,53 @@
+@@ -328,53 +430,53 @@
  
      /* 1. Protruding top 35mm spool hub (16 x 6 px, centered) */
      uint8_t spool_col = selected ? CLUT_WHITE : CLUT_SILVER;
@@ -414,7 +430,7 @@
      } else {
          const char *l1 = r->label1;
          const char *l2 = r->label2;
-@@ -394,63 +480,197 @@
+@@ -394,63 +496,192 @@
                  l2 = r->label1 + sp + 1;
              }
          }
@@ -471,21 +487,11 @@
 +
 +    if (dst->y0 < HOOK_Y + 28) {
 +        int title_max_x = sw - 82;
-+        if (selected == 0u) {
-+            int nx = draw_text18_clipped(dst, 8, HOOK_Y + 4, title_max_x, "NO FILM", CLUT_KODAK_GOLD);
-+            draw_text18_clipped(dst, nx + 8, HOOK_Y + 4, title_max_x, m6_hist_seen == 1u ? "STOCK M6H" : "STOCK M6", CLUT_WHITE);
-+        } else {
-+            const gf1_look_rec_t *cur = colour_get_slot((int)selected - 1);
-+            if (cur) {
-+                uint8_t hb, hband, hfg;
-+                get_canister_palette(cur, &hb, &hband, &hfg);
-+                (void)hband; (void)hfg;
-+                uint8_t brand_col = (hb == CLUT_CHARCOAL || hb == CLUT_CINE_BLUE || hb == CLUT_STEEL)
-+                                    ? CLUT_KODAK_GOLD : hb;
-+                int nx = draw_text18_clipped(dst, 8, HOOK_Y + 4, title_max_x, cur->brand, brand_col);
-+                draw_text18_clipped(dst, nx + 8, HOOK_Y + 4, title_max_x, cur->name, CLUT_WHITE);
-+            }
-+        }
++        /* Temporary diagnostic title. The roll graphics and counter remain. */
++        char diag[] = "M7 P0A0L0C0T0H0";
++        for (unsigned i=0; i<6u; ++i)
++            diag[4u+2u*i] = (char)('0' + ((m7_rendered_status >> i) & 1u));
++        draw_text18_clipped(dst, 8, HOOK_Y + 4, title_max_x, diag, CLUT_WHITE);
 +        char cnt[8];
 +        fmt_counter(cnt, (int)selected, (int)count);
 +        draw_text18_clipped(dst, sw - 76, HOOK_Y + 4, sw - 4, cnt, CLUT_SILVER);
@@ -622,6 +628,11 @@
 +        m6_rendered_hist_seen = m6_hist_seen;
 +        menu_cached_sel = 0xFFu;
 +    }
++    const uint8_t diag_status = m7_status();
++    if (m7_rendered_status != diag_status) {
++        m7_rendered_status = diag_status;
++        menu_cached_sel = 0xFFu;
++    }
 +    int cached = 1;
 +    if (menu_cached_sel != selected || menu_cached_count != count ||
 +        menu_cached_width != (uint16_t)width)
@@ -652,7 +663,7 @@
  }
  
  void osd_request_redraw(void) {
-@@ -458,10 +678,15 @@
+@@ -458,10 +689,15 @@
  }
  
  void osd_clear_hook_band(void) {
@@ -671,7 +682,7 @@
      fw_osd_refresh();
  }
  
-@@ -473,10 +698,22 @@
+@@ -473,10 +709,22 @@
      uint32_t stride = 0;
      uint8_t *fb = get_uncached_fb(0u, &stride);
      int sw = (int)fw_osd_get_width();
@@ -698,7 +709,28 @@
  }
 --- a/src/hook/hook_trampolines.S
 +++ b/src/hook/hook_trampolines.S
-@@ -74,3 +74,59 @@
+@@ -49,6 +49,20 @@
+     mov     0x74006214, D0
+     mov     D0, (0x30, A2)
+ 
++    /* M7 diagnostic: latch whether the existing native hook is reached
++     * with a selected look, and whether its destination is the persistent
++     * live colour record. D0 is caller-clobbered; A0/A1, MDR and stack
++     * are unchanged. No new native function calls or writes. */
++    mov     A2, D0
++    cmp     0x74276BC8, D0
++    bne     .Lm7_other_record
++    mov     1, D0
++    movbu   D0, (m7_live_seen)
++    bra     .Lcol_passthrough
++.Lm7_other_record:
++    mov     1, D0
++    movbu   D0, (m7_other_seen)
++
+ .Lcol_passthrough:
+     call    gf1_colour_postproc, [D2, D3, A2, A3], 0x18
+     jmp     gf1_colour_resume            /* -> 0x7BC8628E */
+@@ -74,3 +88,59 @@
      add     8, SP
  .Losd_postdraw_done:
      retf    [], 0

@@ -37,7 +37,7 @@ int main(int argc,char **argv){
         f=fopen(argv[2],"rb");assert(f);
         assert(fread((void*)(uintptr_t)0x40000000,0x800000,1,f)==1);fclose(f);
     } else map_region(0x40395000,0x3000);
-    map_region(0x74121000,0x1000);map_region(0x7bd92000,0x1000);
+    map_region(0x74121000,0x1000);map_region(0x7bd92000,0x1000);map_region(0x74276000,0x1000);
     map_region(0xB464D000,0x18000);map_region(0xB46CB000,0x18000);
     /* Synthetic native-style font bitmap table: no Panasonic assets in CI. */
     uint32_t *font=(uint32_t *)(uintptr_t)GF1_FONT18_PTRS;
@@ -65,7 +65,7 @@ int main(int argc,char **argv){
             /* Compare original layout everywhere except the new NO FILM
              * title marker (all pixels outside that header still match). */
             for(unsigned y=0;y<240;y++){
-                if(sel==0u && y>=HOOK_Y+4 && y<HOOK_Y+22){
+                if(y>=HOOK_Y+4 && y<HOOK_Y+22){
                     assert(!memcmp(fb+y*384+w,expected+y*384+w,384-w));continue;}
                 assert(!memcmp(fb+y*384,expected+y*384,384));
             }
@@ -130,6 +130,19 @@ int main(int argc,char **argv){
     assert(!memcmp(expected,fb,sizeof(expected)));
     HOOK_STATE->hook_open=0;osd_clear_hook_band();
     assert(m6_hist_seen==0xFFu && m6_rendered_hist_seen==0xFFu && menu_cached_sel==0xFFu);
+    /* Cold boot vs active recipe vs actual native colour call. The test
+     * models the two instrumentation stores; native ABI is checked separately. */
+    m7_live_seen=0xFFu;m7_other_seen=0xFFu;
+    HOOK_STATE->ram_patch_ok=1;HOOK_STATE->active_look_ptr=GF1_HOOK_RAM_LOOK;
+    M7_NATIVE_TONE_PTR=0x7400A000;
+    assert(m7_status()==3u);
+    m7_other_seen=1u;assert(m7_status()==11u);
+    m7_live_seen=1u;M7_NATIVE_TONE_PTR=GF1_HOOK_RAM_LOOK;assert(m7_status()==31u);
+    HOOK_STATE->hook_open=1;HOOK_STATE->selected_idx=1;
+    osd_on_flip();assert(m7_rendered_status==31u && menu_cached_sel==1u);
+    M7_NATIVE_TONE_PTR=0x7400A000;
+    osd_on_flip();assert(m7_rendered_status==15u && menu_cached_sel==1u);
+    puts("M7: cold/active/bound diagnostic flags and cache invalidation passed");
     puts("M6: all four original signatures, complete patch widths, marker latching and exit reset passed");
     printf("OSD: 128 selection/width cases, both banks, exact pixel comparison, bounds; max RLE %u/%u bytes\n",maxcache,MENU_RLE_MAX);
 }
