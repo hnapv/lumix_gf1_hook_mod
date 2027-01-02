@@ -142,7 +142,9 @@ int main(int argc,char **argv){
     osd_on_flip();assert(m7_rendered_status==31u && menu_cached_sel==1u);
     M7_NATIVE_TONE_PTR=0x7400A000;
     osd_on_flip();assert(m7_rendered_status==15u && menu_cached_sel==1u);
-    puts("M7: cold/active/bound diagnostic flags and cache invalidation passed");
+    m8_requested_seen=1u;
+    assert(m7_status()==79u);osd_on_flip();assert(m7_rendered_status==79u);
+    puts("M8: cold/active/bound/refresh-request diagnostic flags and cache invalidation passed");
     puts("M6: all four original signatures, complete patch widths, marker latching and exit reset passed");
     printf("OSD: 128 selection/width cases, both banks, exact pixel comparison, bounds; max RLE %u/%u bytes\n",maxcache,MENU_RLE_MAX);
 }

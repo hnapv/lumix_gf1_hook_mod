@@ -1,41 +1,45 @@
-# GF1 Film Hook v1.0.1 — M7 colour-start diagnostic (SD only)
+# GF1 Film Hook v1.0.1 — M8 colour-start refresh test (SD only)
 
-M6 menu input and histogram fix retained. On real Japanese GF1, M6H was
-confirmed flicker-free with the Histogram on, and key inputs were responsive.
-New hardware report: the first selected film after power-on does not affect
-Live View until half-shutter or a shooting mode change. After half-shutter,
-subsequent film choices update immediately. This is not confined to A mode.
+Experimental, not yet validated on camera. Retains M6 key handling and
+histogram guards and M7 diagnostic latches.
 
-M7 is a **diagnostic**, not a colour-start fix. It retains existing colour
-recipe writes and M6's RAM guards. It latches two bytes in its own initialized
-RAM payload only when the *existing* colour trampoline substitutes a look.
-It observes the persistent native colour record's tone pointer; it neither
-writes that pointer itself nor injects native events or calls. The temporary
-title replaces the roll name; canister graphics and index remain.
+Real GF1 M7 results: before half-shutter, P1A1L0C0T0H1 and unchanged colour;
+after half-shutter, P1A1L1C0T1H1 and correct monochrome. User also confirmed
+changing the stock Film Mode via Q.MENU activates the selected monochrome
+without half-shutter or mode dial.
 
-Title `M7 P1A1L0C0T0H1` (example; actual bits depend on the camera):
-- P: existing colour RAM patch verified by installer.
-- A: active recipe pointer equals the validated look-buffer address.
-- L: existing colour trampoline substituted a look into the native global
-  colour record at 0x74276BC8 at least once since runtime load.
-- C: existing colour trampoline substituted a look into some other record
-  (including capture stack record) at least once.
-- T: native global tone pointer at 0x74276BD0 currently references the look.
-- H: M6 histogram guard hit during this menu session.
+M8 requests stock recording configuration submission using the native
+argument-free dirty notification (0x4001D5E9) when the active look and
+native global tone pointer disagree about binding. The original UI loop
+flushes the request after the event. It verifies the entire native function
+signature first. No new native code patch sites, direct colour-record
+writes, native setting selection changes, or synthetic key events. No
+additional request on shutter, movie, playback or mode-change exits.
+One request per desired binding transition in a menu session; an explicit
+menu confirm/cancel can retry once. No polling, no OSD-thread calls, and no
+body flash modifications. An asynchronous native upload may not follow
+a dirty request; the camera test determines whether the request suffices.
 
-L and C are latched across menu exit, cleared on reload/power cycle.
-T is an instantaneous pointer comparison, not a proof of hardware LUT upload.
-No image data, AE/AF parameters, native modes, new native RAM patch sites,
-or flash writes are introduced.
+Title example: `M8 P1A1L0C0T0H1R1`:
+- P: colour RAM patch verified.
+- A: active recipe pointer.
+- L: native trampoline substituted look into global colour record since boot.
+- C: substitution into another record since boot.
+- T: native global tone pointer currently references the look.
+- H: histogram guard hit in this session.
+- R: M8 called the stock dirty notification since boot (not proof of refresh).
 
-## Test on camera (Vietnamese)
-1. Tắt máy, sao lưu GF1HOOK.BIN M6. Chép GF1HOOK.BIN M7 vào gốc SD,
-   giữ nguyên GF1LOOKS.BIN. Không cập nhật firmware thân máy.
-2. Bật máy, giữ Q.MENU, chọn Film đen trắng. Chưa bấm nửa cò/chưa xoay
-   vòng mode. Chờ 1 giây, chụp ảnh màn hình chứa dòng M7.
-3. Bấm nửa cò (đóng menu) rồi thả, kiểm tra màu đã đổi. Mở lại Film Hook,
-   chọn một Film khác, chụp ảnh màn hình chứa dòng M7.
-4. Gửi hai ảnh. Nếu lỗi mới, tắt máy và thay lại GF1HOOK.BIN M6.
+## Test on Japanese GF1 already running Film Hook 1.0.1
+1. Tắt máy, sao lưu GF1HOOK.BIN đang dùng. Chép GF1HOOK.BIN M8 vào gốc
+   thẻ SD, giữ nguyên GF1LOOKS.BIN. KHÔNG cập nhật firmware thân máy.
+2. Bật máy, giữ Q.MENU, chọn DELTA 400 (46/63), chờ 1–2 giây. Chưa bấm
+   nửa cò, chưa xoay vòng mode, chưa thay Film Mode gốc. Kiểm tra màu
+   và chụp ảnh dòng M8.
+3. Nhấn MENU/SET; kiểm tra màu có đổi không. Mở lại menu và chụp ảnh dòng
+   M8 nếu chưa đổi màu. Đổi một Film màu, thử OFF STOCK.
+4. Thử A và M; kiểm tra phím, histogram, một ảnh JPEG. Nếu máy bất thường,
+   ngừng test, tắt máy và thay lại GF1HOOK.BIN M6/M7 (hoặc bỏ thẻ SD khi tắt).
+   Không dùng bản này làm bản duy nhất cho buổi chụp quan trọng.
 
 ## Rebuild
 ```sh

@@ -5,7 +5,8 @@
 #include <sys/mman.h>
 #include "hook/hook_ui.c"
 
-static int restores, unlocks, redraws, selected, installed, changed_state;
+static int restores, unlocks, redraws, selected, installed, changed_state, dirty_requests;
+volatile uint8_t m8_requested_seen=0xFFu;
 static void map_region(uintptr_t p, size_t n) {
     assert(mmap((void*)p,n,PROT_READ|PROT_WRITE,
         MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED_NOREPLACE,-1,0)==(void*)p);
@@ -21,16 +22,26 @@ void osd_draw_hook(void){redraws++;}
 void osd_clear_hook_band(void){}
 void osd_draw_error_banner(uint8_t i){(void)i;}
 int colour_load_looks_from_sd(void){HOOK_STATE->looks_loaded=1;HOOK_STATE->valid_count=63;return 1;}
-void colour_apply_slot(int i){selected=i;}
+void colour_apply_slot(int i){
+    selected=i;
+    HOOK_STATE->ram_patch_ok=1;
+    HOOK_STATE->active_look_ptr=i<0?0u:GF1_HOOK_RAM_LOOK;
+}
+void fw_rec_config_mark_dirty(void){dirty_requests++;}
 static void setup(uint8_t lock) {
     memset(HOOK_STATE,0,sizeof(*HOOK_STATE));
     *(volatile uint32_t*)GF1_APP_MODE_ADDR=1;
     CURRENT_UI_STATE=0x27;QMENU_NATIVE_ACTIVE=1;QMENU_NATIVE_KEY_LOCK=lock;
-    restores=unlocks=redraws=0;selected=-9;installed=1;changed_state=0;
+    restores=unlocks=redraws=dirty_requests=0;selected=-9;installed=1;changed_state=0;
+    M8_NATIVE_TONE_PTR=0x7400A000u;
+    m8_requested_seen=0xFFu;m8_last_request=0xFFu;
 }
 static int key(uint32_t k,uint32_t hi){return hook_qmenu_on_event(GF1_EV_KEY,k|(hi<<16));}
 int main(void){
     map_region(0x74121000,0x1000);map_region(0x7412e000,0x1000);map_region(0x74133000,0x1000);map_region(0x7bd92000,0x1000);
+    map_region(0x4001d000,0x1000);map_region(0x74276000,0x1000);
+    const uint8_t mark_signature[]={0x80,0x01,0xFC,0x82,0x9C,0x2D,0x13,0x74,0xDE,0x00,0x00};
+    memcpy((void*)(uintptr_t)M8_NATIVE_MARK_ADDR,mark_signature,sizeof(mark_signature));
     setup(0);assert(hook_qmenu_on_event(GF1_EV_HOOK_OPEN,0)==1);
     assert(HOOK_STATE->hook_open && restores==1 && unlocks==1 && QMENU_NATIVE_KEY_LOCK==0);
     /* Native press/release sequence, not isolated phase values. */
@@ -75,5 +86,33 @@ int main(void){
     assert(key(GF1_KEY_DISP,0)==1 && !HOOK_STATE->hook_open && selected==-1);
     setup(0);hook_qmenu_on_event(GF1_EV_HOOK_OPEN,0);
     assert(key(GF1_KEY_SHUTTER_S1,0)==0 && !HOOK_STATE->hook_open);
+    /* M8: one request on cold binding, no repetition while scrolling,
+     * one retry on explicit confirmation, no requests for matched state. */
+    setup(0);hook_qmenu_on_event(GF1_EV_HOOK_OPEN,0);
+    assert(dirty_requests==1 && m8_requested_seen==1);
+    key(GF1_KEY_RIGHT,0);key(GF1_KEY_RIGHT,0);assert(dirty_requests==1);
+    key(GF1_KEY_MENU_SET,0);assert(dirty_requests==2);
+    setup(0);hook_qmenu_on_event(GF1_EV_HOOK_OPEN,0);
+    M8_NATIVE_TONE_PTR=GF1_HOOK_RAM_LOOK;
+    key(GF1_KEY_RIGHT,0);assert(dirty_requests==1);
+    key(GF1_KEY_MENU_SET,0);assert(dirty_requests==1);
+    /* Cancel returns to stock, then explicit exit can retry if still bound. */
+    setup(0);hook_qmenu_on_event(GF1_EV_HOOK_OPEN,0);
+    M8_NATIVE_TONE_PTR=GF1_HOOK_RAM_LOOK;
+    key(GF1_KEY_LEFT,0);assert(dirty_requests==2 && selected==-1);
+    key(GF1_KEY_MENU_SET,0);assert(dirty_requests==3);
+    setup(0);hook_qmenu_on_event(GF1_EV_HOOK_OPEN,0);
+    key(GF1_KEY_SHUTTER_S1,0);assert(dirty_requests==1);
+    /* Signature mismatch and non-Rec state are fail-closed. */
+    setup(0);*(volatile uint8_t*)(M8_NATIVE_MARK_ADDR+10u)^=1u;
+    hook_qmenu_on_event(GF1_EV_HOOK_OPEN,0);assert(dirty_requests==0);
+    key(GF1_KEY_MENU_SET,0);assert(dirty_requests==0);
+    *(volatile uint8_t*)(M8_NATIVE_MARK_ADDR+10u)^=1u;
+    setup(0);*(volatile uint32_t*)GF1_APP_MODE_ADDR=2u;
+    hook_qmenu_on_event(GF1_EV_HOOK_OPEN,0);assert(dirty_requests==0);
+    setup(0);hook_qmenu_on_event(GF1_EV_HOOK_OPEN,0);
+    *(volatile uint32_t*)GF1_APP_MODE_ADDR=2u;
+    m8_last_request=0xFFu;m8_request_binding(0);assert(dirty_requests==1);
+    puts("M8: signature guard, one-shot submit, bound match, stock unbind request, explicit retry, non-Rec and shutter exclusion passed");
     puts("menu controller: opening lock ownership, press/release pairs, consecutive detents, hold repeats, confirm, cancel, shutter and fallback passed");
 }

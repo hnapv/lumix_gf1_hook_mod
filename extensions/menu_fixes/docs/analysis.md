@@ -286,3 +286,34 @@ references the active look. No new native patch target, native calls, settings
 writes or force-refresh. D0 is scratch at the original call, A0 and A1
 preserved. The marker is latched and the RLE cache rebuilt only on state
 changes. Native pointer binding alone is not proof of hardware upload.
+
+## M8 recording configuration dirty request (candidate, not hardware verified)
+
+Hardware M7 before/after: P1A1L0C0T0H1 -> P1A1L1C0T1H1, image red/colour
+-> monochrome. Changing native Film Mode via Q.MENU also activates the
+monochrome without shutter or mode dial, confirmed by tester.
+
+Native Q.MENU setting dispatch table at 0x4036C31C maps setting ID 1 to
+0x4004D4F8. That branch updates stock Film Mode selection, calls 0x400170C9
+and 0x40015E0B, then common tail 0x4004D82C calls 0x4001D5E9. Another
+stock Film Mode path at 0x4004A3B7..0x4004A3EC calls the same notification.
+0x4001D5E9 is exactly [80 01 FC 82 9C 2D 13 74 DE 00 00]:
+mov 1,d0; movbu d0,(0x74132D9C); retf [],0.
+The stock UI worker 0x40012ACD receives normal messages and calls
+0x40012B90 (dispatch) then 0x4001D53A at 0x40012B51. The latter tests
+flags 0x74132D9C/D/E, copies current settings via 0x7BC46B41 using native
+lock/unlock, and clears those flags. 0x7BC46B41 marks pending configuration
+data in 0x74275618; 0x7BC468BB consumes that data via 0x400B1013 during
+the ISP command path. The worker may defer actual colour rebuild until
+a native command, so this is not a proven colour-refresh primitive.
+
+M8 calls only the verified UI-level dirty marker in normal Rec UI
+event context. No native Film Mode values are changed, no direct call to
+0x4001D53A/0x7BC860F4/0x400B0DC8, no direct native record writes. Only
+when expected binding differs from current tone pointer; at most one
+request per desired binding pending in menu and one on explicit close.
+M6 and M7 instrumentation are retained; R reports request invocation.
+The existing native binding and hardware pipeline remain authoritative.
+Host tests simulate mark calls, signature mismatch, matching state,
+scrolling, explicit retry, shutter exclusion and non-Rec exclusion, plus
+M6/M7 pixel/guard regression. They do not prove hardware behavior.

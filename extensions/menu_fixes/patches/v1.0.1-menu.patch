@@ -1,19 +1,141 @@
+--- a/src/hook/hook_trampolines.S
++++ b/src/hook/hook_trampolines.S
+@@ -49,6 +49,20 @@
+     mov     0x74006214, D0
+     mov     D0, (0x30, A2)
+ 
++    /* M7 diagnostic: latch whether the existing native hook is reached
++     * with a selected look, and whether its destination is the persistent
++     * live colour record. D0 is caller-clobbered; A0/A1, MDR and stack
++     * are unchanged. No new native function calls or writes. */
++    mov     A2, D0
++    cmp     0x74276BC8, D0
++    bne     .Lm7_other_record
++    mov     1, D0
++    movbu   D0, (m7_live_seen)
++    bra     .Lcol_passthrough
++.Lm7_other_record:
++    mov     1, D0
++    movbu   D0, (m7_other_seen)
++
+ .Lcol_passthrough:
+     call    gf1_colour_postproc, [D2, D3, A2, A3], 0x18
+     jmp     gf1_colour_resume            /* -> 0x7BC8628E */
+@@ -74,3 +88,59 @@
+     add     8, SP
+ .Losd_postdraw_done:
+     retf    [], 0
++
++/* M6: the histogram renderer is the ROM function 4007838A..40078895.
++ * All its direct primitive calls have return PCs inside that function.
++ * Block only those calls while Film Hook owns the recording display.
++ * CALL sets the return PC in MDR and has already allocated the native
++ * frame and saved registers. No nested call, no change to MDR, no
++ * native settings writes. Outside the guard replay exact first bytes.
++ * All three native functions have fixed return frame sizes. */
++    .macro M6_HIST_GUARD allow, frame
++    add     -8, SP
++    mov     D0, (4, SP)
++    mov     MDR, D0
++    cmp     0x4007838A, D0
++    bcs     \allow
++    cmp     0x40078896, D0
++    bcc     \allow
++    movbu   (0x7BD9200C), D0
++    cmp     1, D0
++    bne     \allow
++    mov     (0x741211B8), D0
++    cmp     0x27, D0
++    bne     \allow
++    mov     (0x741211C0), D0
++    cmp     1, D0
++    bne     \allow
++    mov     1, D0
++    movbu   D0, (m6_hist_seen)
++    mov     (4, SP), D0
++    add     8, SP
++    retf    [D2, D3, A2, A3], \frame
++\allow:
++    mov     (4, SP), D0
++    add     8, SP
++    .endm
++
++    .globl m6_hist_rect_trampoline
++m6_hist_rect_trampoline:
++    M6_HIST_GUARD .Lm6_rect_passthrough, 44
++    movhu   D0, (24, SP)
++    movbu   (52, SP), D0
++    jmp     gf1_hist_rect_resume
++
++    .globl m6_hist_frame_trampoline
++m6_hist_frame_trampoline:
++    M6_HIST_GUARD .Lm6_frame_passthrough, 32
++    movhu   D0, (12, SP)
++    movbu   (40, SP), D0
++    jmp     gf1_hist_frame_resume
++
++    .globl m6_hist_icon_trampoline
++m6_hist_icon_trampoline:
++    M6_HIST_GUARD .Lm6_icon_passthrough, 52
++    mov     A0, D2
++    movhu   D2, (30, SP)
++    movhu   D1, (28, SP)
++    jmp     gf1_hist_icon_resume
 --- a/src/hook/hook_ui.c
 +++ b/src/hook/hook_ui.c
-@@ -32,6 +32,12 @@
-     }
+@@ -24,13 +24,50 @@
+     return (mask & HOOK_QMENU_HW_BIT) != 0u;
  }
  
-+/* The native restore sets this lock (0x40022772 -> 0x40028295).
-+ * Read it before the transition; only release the lock we introduced. */
++/* M8: request the stock UI's normal configuration submission once per
++ * desired binding transition, without changing any native Film Mode setting.
++ * The stock UI worker flushes this dirty notification at 0x40012B51,
++ * after each dispatched UI message. Never call ISP builders ourselves. */
++#define M8_NATIVE_MARK_ADDR 0x4001D5E9u
++#define M8_NATIVE_TONE_PTR (*(volatile uint32_t *)0x74276BD0u)
 +#define QMENU_NATIVE_KEY_LOCK (*(volatile uint8_t *)0x741214CCu)
 +#define QMENU_NATIVE_ACTIVE (*(volatile uint8_t *)GF1_QMENU_ACTIVE_FLAG)
 +#define CURRENT_UI_STATE (*(volatile uint32_t *)GF1_UI_STATE_ADDR)
 +
++extern volatile uint8_t m8_requested_seen;
++static uint8_t m8_last_request = 0xFFu;
++static void m8_request_binding(int final_attempt) {
++    hook_state_t *st = HOOK_STATE;
++    static const uint8_t expected[] = {
++        0x80u,0x01u,0xFCu,0x82u,0x9Cu,0x2Du,0x13u,0x74u,0xDEu,0x00u,0x00u
++    };
++    const volatile uint8_t *site = (const volatile uint8_t *)M8_NATIVE_MARK_ADDR;
++    if (!st->looks_loaded || st->ram_patch_ok != 1u ||
++        fw_get_app_mode() != 1u || QMENU_NATIVE_ACTIVE != 0u) return;
++    if (CURRENT_UI_STATE != (final_attempt ? 1u : 0x27u)) return;
++    if (!final_attempt && st->hook_open != 1u) return;
++    if (st->active_look_ptr != 0u && st->active_look_ptr != GF1_HOOK_RAM_LOOK) return;
++    const uint8_t desired = st->active_look_ptr == GF1_HOOK_RAM_LOOK;
++    const uint8_t bound = M8_NATIVE_TONE_PTR == GF1_HOOK_RAM_LOOK;
++    if (desired == bound) { m8_last_request = 0xFFu; return; }
++    if (!final_attempt && m8_last_request == desired) return;
++    for (unsigned i=0; i<sizeof(expected); ++i)
++        if (site[i] != expected[i]) return;
++    fw_rec_config_mark_dirty();
++    m8_last_request = desired;
++    m8_requested_seen = 1u;
++}
++
+ static void apply_selected_preview(uint8_t sel_idx) {
+     if (sel_idx == 0u) {
+         colour_apply_slot(-1);
+     } else {
+         colour_apply_slot((int)sel_idx - 1);
+     }
+-}
++    m8_request_binding(0);
++}
++
++/* The native restore sets the key lock. Retain M6 ownership rules. */
+ 
  static void hook_ui_open(void) {
      hook_state_t *st = HOOK_STATE;
-     st->hold_armed = 0;
-@@ -49,11 +55,25 @@
+@@ -49,16 +86,31 @@
          st->selected_idx = (st->committed_idx < 0) ? 0u : (uint8_t)(st->committed_idx + 1);
      }
  
@@ -29,7 +151,9 @@
      fw_set_ui_state(0x27u);
 +    st->repeat_div = 0u;
      st->hook_open = 1;
- 
+-
++    m8_last_request = 0xFFu;
++
 +    /* Restore only an unlocked -> locked transition caused by our own
 +     * Q.MENU close. Keep any pre-existing stock lock intact. */
 +    if (prior_lock == 0u && QMENU_NATIVE_KEY_LOCK == 1u &&
@@ -40,7 +164,13 @@
      apply_selected_preview(st->selected_idx);
      osd_draw_hook();
  }
-@@ -70,6 +90,8 @@
+ 
+-static void hook_ui_close(int commit) {
++static void hook_ui_close(int commit, int explicit_menu_exit) {
+     hook_state_t *st = HOOK_STATE;
+     st->hook_open  = 0;
+     st->hold_armed = 0;
+@@ -70,9 +122,14 @@
      } else {
          colour_apply_slot(st->committed_idx);
      }
@@ -49,7 +179,13 @@
      osd_clear_hook_band();
      fw_qmenu_close_restore();
      fw_set_ui_state(0x01u);
-@@ -103,7 +125,7 @@
++    /* Retry only on a deliberate OK/cancel, after stock UI restoration.
++     * Never submit an extra request on shutter, playback or mode changes. */
++    if (explicit_menu_exit) m8_request_binding(1);
+ }
+ 
+ int hook_qmenu_on_event(uint32_t event, uint32_t arg) {
+@@ -103,7 +160,7 @@
              return 1;
          }
  
@@ -58,7 +194,7 @@
              fw_get_app_mode() == 1u &&
              (*(volatile uint8_t *)GF1_QMENU_ACTIVE_FLAG) == 1u &&
              is_qmenu_still_held()) {
-@@ -124,7 +146,18 @@
+@@ -124,7 +181,18 @@
          uint32_t is_repeat = (arg >> 16) & 0xFFFFu;
          int total_items = (int)st->valid_count + 1;
  
@@ -78,6 +214,33 @@
              if ((++st->repeat_div & 3u) != 0u) return 1;
          } else {
              st->repeat_div = 0u;
+@@ -156,22 +224,22 @@
+             return 1;
+         }
+         if (k == GF1_KEY_MENU_SET || k == GF1_KEY_DIAL_PUSH) {
+-            hook_ui_close(1);
++            hook_ui_close(1, 1);
+             return 1;
+         }
+         if (k == GF1_KEY_DISP || k == GF1_KEY_QMENU) {
+-            hook_ui_close(0);
++            hook_ui_close(0, 1);
+             return 1;
+         }
+         if (k == 0u || k == 1u || k == GF1_KEY_PLAYBACK || k == GF1_KEY_MOVIE_REC || (k >= 0x41u && k <= 0x49u)) {
+-            hook_ui_close(1);
++            hook_ui_close(1, 0);
+             return 0;
+         }
+         return 1;
+     }
+ 
+     if (event == 0x0F000004u || event == 0x0F000008u) {
+-        hook_ui_close(1);
++        hook_ui_close(1, 0);
+         return 0;
+     }
+     return 1;
 --- a/src/hook/osd.c
 +++ b/src/hook/osd.c
 @@ -27,7 +27,6 @@
@@ -88,7 +251,7 @@
  
  /* Compact 5x7 column-major bitmap font (bit 0 = top row, bit 6 = bottom row). */
  static const uint8_t FONT5X7_DIGITS[10][5] = {
-@@ -93,69 +92,169 @@
+@@ -93,69 +92,171 @@
      return FONT5X7_SYM[0];
  }
  
@@ -207,6 +370,7 @@
 + * when the selected look is actually substituted. Keep across menu exit. */
 +volatile uint8_t m7_live_seen = 0xFFu;
 +volatile uint8_t m7_other_seen = 0xFFu;
++volatile uint8_t m8_requested_seen = 0xFFu;
 +static uint8_t m7_rendered_status = 0xFFu;
 +#define M7_NATIVE_TONE_PTR (*(volatile uint32_t *)0x74276BD0u)
 +
@@ -216,7 +380,8 @@
 +        (m7_live_seen == 1u ? 4u : 0u) |
 +        (m7_other_seen == 1u ? 8u : 0u) |
 +        (M7_NATIVE_TONE_PTR == GF1_HOOK_RAM_LOOK ? 16u : 0u) |
-+        (m6_hist_seen == 1u ? 32u : 0u));
++        (m6_hist_seen == 1u ? 32u : 0u) |
++        (m8_requested_seen == 1u ? 64u : 0u));
 +}
 +
  
@@ -309,7 +474,7 @@
          if (!g) {
              if (x + 5 > max_x) break;
              x += 5;
-@@ -171,7 +270,8 @@
+@@ -171,7 +272,8 @@
          int gstride = (gw + 7) >> 3;
          const uint8_t *bits = g + 5;
          for (int yy = 0; yy < gh; yy++) {
@@ -319,7 +484,7 @@
              for (int xx = 0; xx < gw; xx++) {
                  if ((bits[yy * gstride + (xx >> 3)] >> (7 - (xx & 7))) & 1u) {
                      row[xx] = fg;
-@@ -183,9 +283,10 @@
+@@ -183,9 +285,10 @@
      return x;
  }
  
@@ -331,7 +496,7 @@
      int len = 0;
      while (s[len] && len < max_chars) len++;
      while (len > 0 && s[len - 1] == ' ') len--;
-@@ -198,8 +299,9 @@
+@@ -198,8 +301,9 @@
          for (int cx = 0; cx < 5; cx++) {
              uint8_t bits = cols[cx];
              for (int cy = 0; cy < 7; cy++) {
@@ -343,7 +508,7 @@
                  }
              }
          }
-@@ -320,7 +422,7 @@
+@@ -320,7 +424,7 @@
      }
  }
  
@@ -352,7 +517,7 @@
                                 int cx, int cy, int selected,
                                 const gf1_look_rec_t *r) {
      uint8_t body_col, band_col, fg_col;
-@@ -328,53 +430,53 @@
+@@ -328,53 +432,53 @@
  
      /* 1. Protruding top 35mm spool hub (16 x 6 px, centered) */
      uint8_t spool_col = selected ? CLUT_WHITE : CLUT_SILVER;
@@ -430,7 +595,7 @@
      } else {
          const char *l1 = r->label1;
          const char *l2 = r->label2;
-@@ -394,63 +496,192 @@
+@@ -394,63 +498,192 @@
                  l2 = r->label1 + sp + 1;
              }
          }
@@ -488,8 +653,8 @@
 +    if (dst->y0 < HOOK_Y + 28) {
 +        int title_max_x = sw - 82;
 +        /* Temporary diagnostic title. The roll graphics and counter remain. */
-+        char diag[] = "M7 P0A0L0C0T0H0";
-+        for (unsigned i=0; i<6u; ++i)
++        char diag[] = "M8 P0A0L0C0T0H0R0";
++        for (unsigned i=0; i<7u; ++i)
 +            diag[4u+2u*i] = (char)('0' + ((m7_rendered_status >> i) & 1u));
 +        draw_text18_clipped(dst, 8, HOOK_Y + 4, title_max_x, diag, CLUT_WHITE);
 +        char cnt[8];
@@ -663,7 +828,7 @@
  }
  
  void osd_request_redraw(void) {
-@@ -458,10 +689,15 @@
+@@ -458,10 +691,15 @@
  }
  
  void osd_clear_hook_band(void) {
@@ -682,7 +847,7 @@
      fw_osd_refresh();
  }
  
-@@ -473,10 +709,22 @@
+@@ -473,10 +711,22 @@
      uint32_t stride = 0;
      uint8_t *fb = get_uncached_fb(0u, &stride);
      int sw = (int)fw_osd_get_width();
@@ -707,89 +872,6 @@
 +    menu_renderer_available = 1u;
      fw_osd_refresh();
  }
---- a/src/hook/hook_trampolines.S
-+++ b/src/hook/hook_trampolines.S
-@@ -49,6 +49,20 @@
-     mov     0x74006214, D0
-     mov     D0, (0x30, A2)
- 
-+    /* M7 diagnostic: latch whether the existing native hook is reached
-+     * with a selected look, and whether its destination is the persistent
-+     * live colour record. D0 is caller-clobbered; A0/A1, MDR and stack
-+     * are unchanged. No new native function calls or writes. */
-+    mov     A2, D0
-+    cmp     0x74276BC8, D0
-+    bne     .Lm7_other_record
-+    mov     1, D0
-+    movbu   D0, (m7_live_seen)
-+    bra     .Lcol_passthrough
-+.Lm7_other_record:
-+    mov     1, D0
-+    movbu   D0, (m7_other_seen)
-+
- .Lcol_passthrough:
-     call    gf1_colour_postproc, [D2, D3, A2, A3], 0x18
-     jmp     gf1_colour_resume            /* -> 0x7BC8628E */
-@@ -74,3 +88,59 @@
-     add     8, SP
- .Losd_postdraw_done:
-     retf    [], 0
-+
-+/* M6: the histogram renderer is the ROM function 4007838A..40078895.
-+ * All its direct primitive calls have return PCs inside that function.
-+ * Block only those calls while Film Hook owns the recording display.
-+ * CALL sets the return PC in MDR and has already allocated the native
-+ * frame and saved registers. No nested call, no change to MDR, no
-+ * native settings writes. Outside the guard replay exact first bytes.
-+ * All three native functions have fixed return frame sizes. */
-+    .macro M6_HIST_GUARD allow, frame
-+    add     -8, SP
-+    mov     D0, (4, SP)
-+    mov     MDR, D0
-+    cmp     0x4007838A, D0
-+    bcs     \allow
-+    cmp     0x40078896, D0
-+    bcc     \allow
-+    movbu   (0x7BD9200C), D0
-+    cmp     1, D0
-+    bne     \allow
-+    mov     (0x741211B8), D0
-+    cmp     0x27, D0
-+    bne     \allow
-+    mov     (0x741211C0), D0
-+    cmp     1, D0
-+    bne     \allow
-+    mov     1, D0
-+    movbu   D0, (m6_hist_seen)
-+    mov     (4, SP), D0
-+    add     8, SP
-+    retf    [D2, D3, A2, A3], \frame
-+\allow:
-+    mov     (4, SP), D0
-+    add     8, SP
-+    .endm
-+
-+    .globl m6_hist_rect_trampoline
-+m6_hist_rect_trampoline:
-+    M6_HIST_GUARD .Lm6_rect_passthrough, 44
-+    movhu   D0, (24, SP)
-+    movbu   (52, SP), D0
-+    jmp     gf1_hist_rect_resume
-+
-+    .globl m6_hist_frame_trampoline
-+m6_hist_frame_trampoline:
-+    M6_HIST_GUARD .Lm6_frame_passthrough, 32
-+    movhu   D0, (12, SP)
-+    movbu   (40, SP), D0
-+    jmp     gf1_hist_frame_resume
-+
-+    .globl m6_hist_icon_trampoline
-+m6_hist_icon_trampoline:
-+    M6_HIST_GUARD .Lm6_icon_passthrough, 52
-+    mov     A0, D2
-+    movhu   D2, (30, SP)
-+    movhu   D1, (28, SP)
-+    jmp     gf1_hist_icon_resume
 --- a/src/platform/gf1_abi.S
 +++ b/src/platform/gf1_abi.S
 @@ -66,6 +66,14 @@
@@ -807,27 +889,43 @@
      .section .text.fw_set_ui_state, "ax", @progbits
      .align 2
      .globl fw_set_ui_state
+@@ -121,3 +129,13 @@
+     add     -4, SP
+     call    gf1_osd_get_stride, [], 4
+     ret     [], 4
++
++    /* Same argument-free dirty notification used by the stock Film Mode UI.
++     * UI main loop submits the current settings after the handler returns. */
++    .section .text.fw_rec_config_mark_dirty, "ax", @progbits
++    .align 2
++    .globl fw_rec_config_mark_dirty
++fw_rec_config_mark_dirty:
++    add     -4, SP
++    call    gf1_rec_config_mark_dirty, [], 0
++    ret     [], 4
 --- a/src/platform/gf1_abi.h
 +++ b/src/platform/gf1_abi.h
-@@ -13,6 +13,7 @@
+@@ -13,6 +13,8 @@
  uint32_t fw_timer_is_running(uint32_t id);
  uint32_t fw_cache_sync_hw(int enable);
  void     fw_qmenu_close_restore(void);
 +void     fw_qmenu_unlock_keys(void);
++void     fw_rec_config_mark_dirty(void);
  void     fw_set_ui_state(uint32_t st);
  uint32_t fw_get_app_mode(void);
  uint16_t fw_osd_get_width(void);
 --- a/src/platform_syms.ld
 +++ b/src/platform_syms.ld
-@@ -7,6 +7,7 @@
+@@ -7,6 +7,8 @@
  PROVIDE(gf1_set_ui_state        = 0x4002229D);
  PROVIDE(gf1_get_app_mode        = 0x400222B4);
  PROVIDE(gf1_qmenu_close_restore = 0x4003F884);
++PROVIDE(gf1_rec_config_mark_dirty = 0x4001D5E9);
 +PROVIDE(gf1_qmenu_unlock_keys   = 0x400282A0);
  PROVIDE(gf1_lv_handler_orig     = 0x4003F960);
  PROVIDE(gf1_qmenu_open          = 0x4004BAF9);
  PROVIDE(gf1_qmenu_handler_orig  = 0x4004BCDF);
-@@ -24,3 +25,7 @@
+@@ -24,3 +26,7 @@
  PROVIDE(gf1_osd_get_stride      = 0x7BC48A75);
  PROVIDE(gf1_colour_postproc     = 0x7BC87256);
  PROVIDE(gf1_colour_resume       = 0x7BC8628E);
