@@ -595,7 +595,7 @@
      } else {
          const char *l1 = r->label1;
          const char *l2 = r->label2;
-@@ -394,63 +498,192 @@
+@@ -394,63 +498,199 @@
                  l2 = r->label1 + sp + 1;
              }
          }
@@ -653,9 +653,16 @@
 +    if (dst->y0 < HOOK_Y + 28) {
 +        int title_max_x = sw - 82;
 +        /* Temporary diagnostic title. The roll graphics and counter remain. */
-+        char diag[] = "M8 P0A0L0C0T0H0R0";
-+        for (unsigned i=0; i<7u; ++i)
++        /* Construct the title without a stack-array initializer: GCC 7
++         * otherwise emits a libc memcpy in this freestanding payload. */
++        char diag[18];
++        static const char labels[] = "PALCTHR";
++        diag[0]='M'; diag[1]='8'; diag[2]=' ';
++        for (unsigned i=0; i<7u; ++i) {
++            diag[3u+2u*i] = labels[i];
 +            diag[4u+2u*i] = (char)('0' + ((m7_rendered_status >> i) & 1u));
++        }
++        diag[17]=0;
 +        draw_text18_clipped(dst, 8, HOOK_Y + 4, title_max_x, diag, CLUT_WHITE);
 +        char cnt[8];
 +        fmt_counter(cnt, (int)selected, (int)count);
@@ -828,7 +835,7 @@
  }
  
  void osd_request_redraw(void) {
-@@ -458,10 +691,15 @@
+@@ -458,10 +698,15 @@
  }
  
  void osd_clear_hook_band(void) {
@@ -847,7 +854,7 @@
      fw_osd_refresh();
  }
  
-@@ -473,10 +711,22 @@
+@@ -473,10 +718,22 @@
      uint32_t stride = 0;
      uint8_t *fb = get_uncached_fb(0u, &stride);
      int sw = (int)fw_osd_get_width();
